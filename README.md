@@ -2,6 +2,13 @@
 
 (Formerly NCLAT Item Watcher.)
 
+## ⬇ Download the app
+
+**[Download NCLTT.zip](https://github.com/swami-i/NCLTT/releases/latest/download/NCLTT.zip)** (Windows), then unzip it and double-click `NCLTT.exe`.
+`How to use.txt` in the zip explains the rest.
+
+Don't use the green **Code → Download ZIP** button or **Source code (zip)**: those hold only the code, not the app.
+
 Watches the NCLAT live display board (nclat.nic.in), and the NCLT bench boards
 (nclt.gov.in/dBWeb) for benches in use, every 30 seconds and alerts you when a
 court reaches the item number you choose.
