@@ -49,8 +49,33 @@ assert n.list_ok(nclt)
 
 # Delhi Court II hears in printed order, not numeric: 202, 301-307, then 203...
 delhi = n.nclt_entries(fixture("nclt_delhi_court2.txt"))
-assert [e["item"] for e in delhi][:10] == [202, 301, 302, 303, 304, 305, 306, 307, 203, 204], [e["item"] for e in delhi][:10]
+assert [e["item"] for e in delhi][:10] == [202, 301, 302, 303, 304, 305, 306, 307, 308, 203], [e["item"] for e in delhi][:10]
+assert n.main_ref(delhi[8])["num"] == 105, delhi[8]  # "CP-105/241-" / "242/ND/2017": 241-242 is the section
 assert n.list_ok(delhi)
+
+# Mumbai: "102." alone at the margin. Court IV puts the case number below it (sometimes wrapping the year),
+# Court V centres the number in its row, below the case number
+mum4 = [(e["item"], n.main_ref(e)["num"]) for e in n.nclt_entries(fixture("nclt_mumbai_court4.txt"))]
+assert mum4[:14] == [(201, 489), (101, 13), (102, 197), (103, 1224), (104, 312), (105, 428), (106, 545), (107, 205),
+                     (108, 206), (109, 61), (110, 128), (111, 143), (112, 151), (113, 166)], mum4
+mum5 = [(e["item"], n.main_ref(e)["num"]) for e in n.nclt_entries(fixture("nclt_mumbai_court5.txt"))]
+assert mum5[:4] == [(101, 917), (102, 556), (103, 372), (104, 1245)], mum5
+
+def pairs(name):
+    return [(e["item"], n.main_ref(e)["num"]) for e in n.nclt_entries(fixture(name))]
+
+
+# Chandigarh: "251/Chd/Hry/2026", "No.148/..." with no space, "J&K" as a place code (a misread one shifted the next item)
+assert pairs("nclt_chandigarh_court1.txt")[3:6] == [(101, 174), (102, 253), (103, 148)]
+assert pairs("nclt_chandigarh_court1.txt")[-5:-2] == [(115, 263), (116, 160), (117, 161)]
+# Hyderabad: "1  CP (IB)" without a dot; "46/230/ 2026" (230 is the section); "IB/96/10/202" / "6" wraps the year
+assert pairs("nclt_hyderabad_court2.txt")[:4] == [(1, 46), (2, 232), (3, 234), (4, 198)]
+assert (9, 96) in pairs("nclt_hyderabad_court2.txt")
+# Jaipur: "CP No. 231/241-" / "242/JPR/2019" wraps in its own column, CA numbers just to the right
+assert [p for p in pairs("nclt_jaipur_court1.txt") if p[0] in (1, 103, 204, 205, 213)] == \
+    [(1, 726), (103, 195), (204, 30), (205, 231), (213, 3)]
+# Delhi III numbers its applications at the margin too ("7   IA(Appeal)-", "14   CA(Appeal)-"): not matters
+assert [i for i, _ in pairs("nclt_delhi_court3_part.txt")] == [327, 328, 329, 330, 331]
 
 # Principal Bench's layout mixes IA sub-numbers into the serials: rejected, so the app falls back to item numbers
 assert not n.list_ok(n.nclt_entries(fixture("nclt_principal_rejected.txt")))

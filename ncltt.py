@@ -31,7 +31,7 @@ try:
 except ImportError:  # not on Windows
     winsound = None
 
-VERSION = "1.13"
+VERSION = "1.14"
 FROZEN = getattr(sys, "frozen", False)
 # A dev build (NCLTT-dev.exe, or run from source) gets its own name, data, port and notification identity,
 # so it can run beside the real NCLTT without touching its reminders.
@@ -408,8 +408,12 @@ def find_item_status(rows, my_item):
 NCLAT_CAUSELIST_URL = "https://nclat.nic.in/cause-list"
 CL_DIR = os.path.join(DATA_DIR, "causelists")
 # 2558/ND/2026, 226/CHE/2022, 1096/(CHE)2026, 170(CHE)2024, 652/2026
-CASE_REF = re.compile(r"(?<![\d.])(\d{1,6})\s*(?:/\s*\(?[A-Z]{2,4}\)?\s*/?|/?\s*\([A-Z]{2,4}\)\s*/?|/)\s*((?:19|20)\d{2})(?!\d)", re.I)
+# "2558/ND/2026", "489(MB)2024", "251/Chd/Hry/2026" (Chandigarh), "153/7/HDB/2021", "46/230/ 2026" (Hyderabad)
+# and "105/241-242/ND/2017" (section between)
+CASE_REF = re.compile(r"(?<!\d)(?<!\d\.)(\d{1,6})\s*(?:/\s*\d{1,3}(?:\(\d{1,2}\))?(?:\s*-\s*\d{1,3})?\s*(?=/\s*(?:[A-Z]|(?:19|20)\d{2}(?!\d))))?(?:(?:/\s*\(?[A-Z][A-Z&]{1,3}\)?\s*){1,2}/?|/?\s*\([A-Z]{2,4}\)\s*/?|/)"
+                      r"\s*((?:19|20)\d{2})(?!\d)", re.I)
 IA_RE = re.compile(r"\bI\.?\s?A\b", re.I)
+APP_RE = re.compile(r"(?:I\.?\s?A|C\.?\s?A|M\.?\s?A)\b(?!\.?\s?\(\s?CAA)", re.I)  # an application, not "CA (CAA)"
 
 
 def case_refs(text):
@@ -463,20 +467,83 @@ def nclat_court_of(text):
     return ("Principal Bench", "Court " + m.group(1)) if m else (None, None)
 
 
+# An item number at the margin: "102." (Mumbai), or "1  CP (IB)" / "3 CP (CAA)" (Hyderabad: no dot, a case type after)
+SERIAL = re.compile(r"\s{0,6}(\d{1,4})(?:\.(?:\s{2,}|\s*$)|\s+(?=C\.?\s?P\b|C\.?\s?P\s?\(|C\.?\s?A\s?\(\s?CAA|Company\b|Cont\b|Appeal\b))")
+# (not "12   IA-857" or "14   CA(Appeal)-": Delhi III numbers its applications at the margin too)
+
+
+def case_col(line, start=0):
+    """The case-number column: a line's first text from start, up to a wide gap, if it begins near the margin."""
+    m = re.compile(r"\s*(\S+(?:\s{1,2}\S+)*)").match(line, start)
+    return m.group(1) if m and m.start(1) < 24 else ""
+
+
+def others(refs, main):
+    """refs other than the main case numbers, marked as applications under the matter."""
+    seen = {(r["num"], r["year"]) for r in main}
+    return [dict(r, ia=True) for r in refs if (r["num"], r["year"]) not in seen]
+
+
 def nclt_entries(text):
     """Matters of an NCLT cause list (pypdf layout text), in hearing order: [{item, refs}].
     NCLT numbers items in series (1, 2, 101, 201, 301...), so the order, not the number, says how far away a matter is.
     A case number near the left margin starts a matter; indented ones and IA-only lines are listed under it.
     Lists don't always run in numeric order (Delhi Court II: 202, 301-307, 203...), so keep the order as printed."""
-    out = []
-    for line in text.splitlines():
+    out, own_line, above, app_above = [], False, "", False
+    for i, line in enumerate(text.splitlines()):
         refs = case_refs(line)
+        was_app, app_above = app_above, False
+        s = SERIAL.match(line)
+        if s:  # an item number at the margin
+            num, head = int(s.group(1)), case_refs(case_col(line, s.end()))
+            if not head and out and out[-1]["item"] is None and i - out[-1]["line"] <= 6:
+                out[-1]["item"] = num  # Mumbai Court V centres the number in its row, below the case number
+                out[-1]["refs"] += [dict(r, ia=True) for r in refs]
+            elif head:
+                out.append({"item": num, "refs": head + others(refs, head), "line": i})
+            else:  # case number on the next lines, maybe wrapped: "C.P." / "(IB)/197(MB)2018", "CP No. 231/241-" / "242/JPR/2019"
+                out.append({"item": num, "refs": [dict(r, ia=True) for r in refs], "line": i, "buf": case_col(line, s.end())})
+            continue
+        e = out[-1] if out else None
+        if e and "buf" in e:
+            # stop at the next numbered row (not a wrapped year's last digit: "IB/96/10/202" / "6")
+            if i - e["line"] <= 6 and not re.match(r"\s{0,6}\d{1,4}\.?\s{1,20}\S", line):
+                e["buf"] += case_col(line)
+                got = case_refs(e["buf"])
+                if got:
+                    del e["buf"]
+                    e["refs"] = got + e["refs"] + others(refs, got)
+                    own_line = True  # this list numbers matters that way, so unnumbered case lines are IAs
+                else:
+                    e["refs"] += [dict(r, ia=True) for r in refs]  # other columns: applications under it
+                continue
+            del e["buf"]  # no case number turned up (numbered notes at the top, or an IA-only row)
+        mid = re.match(r"\s{0,6}(\d{1,4})\s{2,}", line)
+        if mid and not case_refs(case_col(line, mid.end())) and not APP_RE.match(line[mid.end():].lstrip()) \
+                and out and out[-1]["item"] is None and i - out[-1]["line"] <= 3:  # "7   IA(Appeal)-": an application's number
+            # Kolkata II, Ahmedabad II: the number on the line below its case number ("C.P. (IB)/46(KB)2025" / "207  IBC...")
+            out[-1]["item"] = int(mid.group(1))
+            out[-1]["refs"] += [dict(r, ia=True) for r in refs]
+            continue
+        if mid and not refs and case_refs(above + case_col(line, mid.end())):
+            # Ahmedabad: the number sits mid-row, inside a wrapped case number: "C.P.(CAA)/46(A" / "301   HM)2026"
+            got = case_refs(above + case_col(line, mid.end()))
+            out.append({"item": int(mid.group(1)), "refs": got + others(case_refs(line[mid.end():]), got), "line": i})
+            above = ""
+            continue
+        app_above = not refs and bool(APP_RE.match(line[mid.end() if mid else 0:].lstrip()))
+        above = case_col(line) if not refs else ""
         if not refs:
             continue
+        if was_app:  # "6   IA (Appeal) -" / "16/2026": an application's number, under the matter above
+            refs = [dict(r, ia=True) for r in refs]
         col = CASE_REF.search(line).start()
-        if col <= 40 and not (out and all(r["ia"] for r in refs)):  # numbered IA lines belong to the matter above
-            m = re.match(r"\s*(\d{1,4})\s{2,}", line)  # serial number in the S.No column, if on this line
-            out.append({"item": int(m.group(1)) if m and m.end() <= col else None, "refs": refs})
+        m = re.match(r"\s*(\d{1,4})\.?\s{2,}", line)  # serial number in the S.No column, if on this line
+        same = int(m.group(1)) if m and m.end() <= col else None
+        if own_line and same is not None and m.start(1) <= 6 and col <= 40:  # indented "1." is an IA under the matter
+            out.append({"item": same, "refs": refs, "line": i})
+        elif col <= 40 and not own_line and not (out and all(r["ia"] for r in refs)):  # numbered IA lines belong to the matter above
+            out.append({"item": same, "refs": refs, "line": i})
         elif out:
             out[-1]["refs"] += [dict(r, ia=True) for r in refs]
     # A serial printed on another line (pypdf layout) is the one just before the next matter's.
@@ -485,13 +552,27 @@ def nclt_entries(text):
         nxt, prev = out[i + 1]["item"], out[i - 1]["item"] if i else 0
         if e["item"] is None and nxt and nxt - 1 > (prev or 0) and (nxt - 1) % 100:
             e["item"] = nxt - 1
-    return [e for e in out if e["item"] is not None]
+    merged = []
+    for e in out:
+        if e["item"] is None or not e["refs"]:
+            continue
+        if merged and merged[-1]["item"] == e["item"]:  # Kolkata repeats a row per application: one matter
+            merged[-1]["refs"] += others(e["refs"], merged[-1]["refs"])
+        else:
+            merged.append({"item": e["item"], "refs": e["refs"]})
+    return merged
 
 
 def list_ok(entries):
     """NCLT PDFs vary by bench; trust a parsed list only if it looks sane. A wrong item-to-case link is worse than none."""
     items = [e["item"] for e in entries]
-    return len(items) >= 3 and len(set(items)) == len(items) and sum(b < a for a, b in zip(items, items[1:])) <= 2
+    # Items missing inside a series (101..109 without 104) get reminders refused, so only a few may be missing
+    series = {}
+    for it in items:
+        series.setdefault(it // 100, []).append(it)
+    missing = sum(max(v) - min(v) + 1 - len(set(v)) for v in series.values())
+    return len(items) >= 3 and len(set(items)) == len(items) and sum(b < a for a, b in zip(items, items[1:])) <= 2 \
+        and missing <= max(2, len(items) // 10)
 
 
 def case_name(title, limit=45):
@@ -556,7 +637,7 @@ class CauseLists:
         """Parse result for one PDF, cached as JSON so each PDF is downloaded once."""
         folder = os.path.join(CL_DIR, day)
         os.makedirs(folder, exist_ok=True)
-        path = os.path.join(folder, re.sub(r"[^\w.-]", "_", url.split("/")[-1]) + ".json")
+        path = os.path.join(folder, re.sub(r"[^\w.-]", "_", url.split("/")[-1]) + ".v3.json")  # bump when parsing changes
         cached = load_json(path, None)
         if cached is not None:
             return cached
@@ -822,13 +903,20 @@ def is_pending(status):
     return "yet to be taken" in (status or "").lower()
 
 
+HEARD_SECS = 15  # on the board this long = really heard; boards sometimes mark unheard items "Completed" at day's end
+
+
 def unheard(w):
-    """Own item never called: not seen on the board, and the court list still has it pending or passed over (or lacks it).
-    NCLT has no court list: there, 'never on the board while the app watched the court get to it' is the test."""
+    """Own item never heard: never on the board for HEARD_SECS, and either the court list still has it pending or
+    passed over (or lacks it), or the app watched the court come up to it. A 'Completed' mark alone doesn't count
+    as heard, but if the app wasn't watching before the item it can't tell, so it isn't called unheard.
+    NCLT has no court list: there, 'never heard while the app watched the court get to it' is the test."""
+    if w.get("heard_secs", 0) >= HEARD_SECS:
+        return False
     st = (w.get("my_status") or "").lower()
     if w.get("forum") == "nclt":
-        return not w.get("fired_now") and bool(w.get("watched_before"))
-    return not w.get("fired_now") and (not st or is_pending(st) or "pass over" in st)
+        return bool(w.get("watched_before"))
+    return not st or is_pending(st) or "pass over" in st or bool(w.get("watched_before"))
 
 
 def is_session(status):
@@ -1030,15 +1118,17 @@ if not os.path.exists(POWERSHELL):
     POWERSHELL = "powershell.exe"
 
 
-def show_toast(title, body):
+def show_toast(title, body, quiet=False):
     if os.name != "nt":
         return
     xml = (
-        '<toast scenario="reminder" duration="long"><visual><binding template="ToastGeneric">'
-        f"<text>{xml_escape(title)}</text><text>{xml_escape(body)}</text>"
-        + (f'<image placement="appLogoOverride" src="{xml_escape(LOGO_PNG)}"/>' if os.path.exists(LOGO_PNG) else "") +
-        "</binding></visual><actions><action content=\"Got it\" arguments=\"dismiss\" activationType=\"system\"/></actions>"
-        '<audio src="ms-winsoundevent:Notification.Looping.Alarm2" loop="false"/></toast>'
+        ('<toast><visual><binding template="ToastGeneric">' if quiet else  # an ordinary notice, not a court alert
+         '<toast scenario="reminder" duration="long"><visual><binding template="ToastGeneric">')
+        + f"<text>{xml_escape(title)}</text><text>{xml_escape(body)}</text>"
+        + (f'<image placement="appLogoOverride" src="{xml_escape(LOGO_PNG)}"/>' if os.path.exists(LOGO_PNG) else "")
+        + ("</binding></visual></toast>" if quiet else
+           "</binding></visual><actions><action content=\"Got it\" arguments=\"dismiss\" activationType=\"system\"/></actions>"
+           '<audio src="ms-winsoundevent:Notification.Looping.Alarm2" loop="false"/></toast>')
     )
     env = dict(os.environ, NCLAT_TOAST_XML=xml, NCLAT_AUMID=TOAST_APP_ID)
     try:
@@ -1075,6 +1165,7 @@ class Watcher:
         self.watches = load_json(WATCHES_FILE, [])
         self.alarms = []  # unacknowledged alarms
         self.followups_busy = False
+        self.soon = False  # own item just appeared on a board: check again sooner to time how long it stays
         self.last_check = None
         self.last_ok = None
         self.error = None
@@ -1218,8 +1309,9 @@ class Watcher:
                 log("check crashed:\n" + traceback.format_exc())
             if not self.followups_busy:
                 threading.Thread(target=self._followups, daemon=True).start()
-            self.next_check = time.time() + CHECK_EVERY
-            self.wake.wait(CHECK_EVERY)
+            wait, self.soon = (15 if self.soon else CHECK_EVERY), False
+            self.next_check = time.time() + wait
+            self.wake.wait(wait)
             self.wake.clear()
 
     def check(self):
@@ -1342,6 +1434,8 @@ class Watcher:
                 if w.get("my_item") and unheard(w):  # app was closed (or ran overnight) before the day ended
                     rose = _at(datetime.strptime(w["date"], "%Y-%m-%d").replace(tzinfo=IST), COURT_END).timestamp()
                     self.not_reached(w, sure=w.get("checked_at", 0) >= rose)
+                elif w.get("my_item"):
+                    self.start_followup(w)
                 w["active"] = False
                 w["ended"] = "expired"
                 changed = True
@@ -1401,8 +1495,15 @@ class Watcher:
                 togo = f" {w['ahead']} matter{'s' if w['ahead'] != 1 else ''} still to go before yours."
 
             # 1. Your own item is being called: board shows it (even out of turn) or list says In Session.
-            if mine and not w.get("fired_now") and (
-                    (board_label and label_covers(board_label, mine)) or is_session(status)):
+            on = mine and ((board_label and label_covers(board_label, mine)) or is_session(status))
+            if on:  # time it on the board, so a bare "Completed" mark isn't taken as a hearing
+                if not w.get("on_since"):
+                    w["on_since"] = time.time()
+                    self.soon = True  # look again in 15 s rather than the usual 30
+                w["heard_secs"] = max(w.get("heard_secs", 0), time.time() - w["on_since"])
+            else:
+                w.pop("on_since", None)
+            if on and not w.get("fired_now"):
                 w["fired_now"] = w["fired_alert"] = True
                 changed = True
                 self.raise_alarm(w, "now", f"Your item {fmt_num(mine)} is up NOW",
@@ -1423,11 +1524,16 @@ class Watcher:
                                  "Your item was passed over. It may be called again later - I'll keep watching.")
             # 4. Finished.
             if mine and status and "completed" in status.lower():
-                if not w.get("fired_now"):
-                    w["fired_now"] = w["fired_alert"] = True
-                    self.raise_alarm(w, "done", f"Item {fmt_num(mine)} is marked COMPLETED",
-                                     "The court list shows your item as completed.")
-                w["active"], w["ended"] = False, "done"
+                if unheard(w):  # marked completed, but the app never saw it on the board long enough to be heard
+                    self.not_reached(w, marked=True)
+                    w["active"], w["ended"] = False, "not_reached"
+                else:
+                    if not w.get("fired_now"):
+                        w["fired_now"] = w["fired_alert"] = True
+                        self.raise_alarm(w, "done", f"Item {fmt_num(mine)} is marked COMPLETED",
+                                         "The court list shows your item as completed.")
+                    w["active"], w["ended"] = False, "done"
+                    self.start_followup(w)
                 changed = True
             elif not mine and w.get("fired_alert"):
                 w["active"], w["ended"] = False, "done"
@@ -1439,6 +1545,9 @@ class Watcher:
             if w["active"] and mine and risen and unheard(w):
                 self.not_reached(w)
                 w["active"], w["ended"] = False, "not_reached"
+                changed = True
+            elif w["active"] and mine and risen and not w.get("followup"):
+                self.start_followup(w)  # heard (or can't tell): still look up the next date
                 changed = True
         if changed:
             self.save_watches()
@@ -1501,8 +1610,9 @@ class Watcher:
                 if entries and b and b["label"]:
                     # The board names the case being heard; if the list disagrees, it was misread: don't trust it today.
                     hit = next((e for e in entries if fmt_num(item_value(b["label"])) == str(e["item"])), None)
-                    q = parse_case_query(b["case"])
-                    if hit and q and not any((r["num"], r["year"]) == q[:2] for r in hit["refs"]):
+                    # all of them: Mumbai's board names the IAs first, "IA(I.B.C)/2927 (MB)2026 ... in C.P. (IB)/197(MB)2018"
+                    q = {(r["num"], r["year"]) for r in case_refs(b["case"])}
+                    if hit and q and not any((r["num"], r["year"]) in q for r in hit["refs"]):
                         log(f"NCLT {name} Court {no}: cause list says item {b['label']} is {main_ref(hit)['text']}, "
                             f"board says {b['case']}; using item numbers")
                         CauseLists.nclt[code]["lists"].pop(str(no), None)
@@ -1527,12 +1637,18 @@ class Watcher:
         w["case_no"] = w.get("case_no") or w["case_ref"]["text"]
         return True
 
-    def not_reached(self, w, sure=True):
-        """Call when the day ends with the reminder's own item not completed (lock held).
-        sure=False: the app was closed before the court rose, so it may have been heard after all."""
+    def start_followup(self, w):
+        """Look up the next date for a matter whose day is over, heard or not (lock held)."""
+        if w.get("case_ref") and not w.get("followup"):
+            w["followup"] = {"next_try": time.time(), "tries": 0, "done": False}
+
+    def not_reached(self, w, sure=True, marked=False):
+        """Call when the day ends with the reminder's own item not heard (lock held).
+        sure=False: the app was closed before the court rose, so it may have been heard after all.
+        marked=True: the board marked it completed without it ever being heard."""
         if w.get("not_reached"):
             return
-        w["not_reached"], w["unsure"] = w["date"], not sure
+        w["not_reached"], w["unsure"], w["marked_done"] = w["date"], not sure, marked
         what = w.get("case_title") or f"Item {fmt_num(w['my_item'])}"
         day = datetime.strptime(w["date"], "%Y-%m-%d").strftime("%d %b")
         if w.get("case_ref"):
@@ -1544,7 +1660,8 @@ class Watcher:
         log(f"not reached: {w['court']} {what} on {w['date']}")
         show_toast(f"{what} wasn't reached on {day} · {w['court']}" if sure else
                    f"Was {what if w.get('case_title') else what[0].lower() + what[1:]} reached on {day}? · {w['court']}",
-                   body if sure else "The app was closed before the court rose, so I can't tell. " + body)
+                   ("The board marked it completed, but it was never called. " if marked else "") + body if sure
+                   else "The app was closed before the court rose, so I can't tell. " + body)
 
     def _followups(self):
         self.followups_busy = True
@@ -1556,9 +1673,9 @@ class Watcher:
             self.followups_busy = False
 
     def run_followups(self):
-        """Look up case status for matters that weren't reached, until a new date shows up (network; no lock)."""
+        """Look up case status for matters whose day is over, until a new date shows up (network; no lock)."""
         with self.lock:
-            jobs = [(w["id"], w["case_ref"], w["court"], w["not_reached"], w.get("forum")) for w in self.watches
+            jobs = [(w["id"], w["case_ref"], w["court"], w["date"], w.get("forum")) for w in self.watches
                     if w.get("case_ref") and not (w.get("followup") or {"done": True}).get("done")
                     and w["followup"].get("next_try", 0) <= time.time()]
         for wid, ref, court, listed, forum in jobs:
@@ -1639,6 +1756,8 @@ class Watcher:
                 "watches": self.watches,
                 "alarms": self.alarms,
                 "sounding": Sounder.active(),
+                "update": Updater.info,
+                "update_status": Updater.status,
             }
 
     def ensure_list(self, cid):
@@ -1803,11 +1922,11 @@ class Watcher:
             if alert_at != w["alert_at"]:
                 w["fired_alert"] = False
             if my_item != w.get("my_item"):
-                for k in ("fired_now", "fired_pass", "my_status", "ahead", "skipped", "eta_mine"):
+                for k in ("fired_now", "fired_pass", "my_status", "ahead", "skipped", "eta_mine", "on_since", "heard_secs"):
                     w.pop(k, None)
             if my_item != w.get("my_item"):
                 w["case_no"] = None  # the case found for the old item no longer applies
-                for k in ("case_ref", "followup", "not_reached", "case_title"):
+                for k in ("case_ref", "followup", "not_reached", "case_title", "marked_done"):
                     w.pop(k, None)
             w["alert_at"], w["my_item"] = alert_at, my_item
             if "notify_moves" in data:
@@ -1834,7 +1953,7 @@ class Watcher:
     def clear_finished(self):
         log("clear finished watches")
         with self.lock:
-            # keep ones still waiting on a case-status update for a matter that wasn't reached
+            # keep ones still waiting on a case-status update for the next date
             self.watches = [w for w in self.watches if w.get("active") or not (w.get("followup") or {"done": True})["done"]]
             self.save_watches()
 
@@ -1978,6 +2097,8 @@ class Handler(BaseHTTPRequestHandler):
                 W.wake.set()  # recompute estimates now
             elif self.path == "/api/test":
                 W.test_alarm()
+            elif self.path == "/api/update":
+                threading.Thread(target=Updater.apply, daemon=True).start()
             elif self.path == "/api/quit":
                 self._json({"ok": True})
                 threading.Thread(target=shutdown, daemon=True).start()
@@ -2002,6 +2123,137 @@ def shutdown():
     Tray.stop()
     if SERVER:
         SERVER.shutdown()
+
+
+# --------------------------------------------------------------------------
+# Updates from GitHub Releases
+#
+# Every hour the app asks GitHub for the latest release of swami-i/NCLTT. Each
+# release is tagged vX.Y, carries NCLTT.zip (NCLTT.exe + How to use.txt) and
+# NCLTT.zip.sha256, and its notes are the changelog shown to the user. Nothing
+# installs on its own: the user clicks "Update now", the zip is downloaded and
+# checked against its SHA-256, the running .exe is swapped for the new one (a
+# running .exe can be renamed, not overwritten) and the app restarts.
+# --------------------------------------------------------------------------
+
+UPDATE_API = "https://api.github.com/repos/swami-i/NCLTT/releases/latest"
+if DEV:  # a dev build must not turn itself into the public release: it only checks a test URL, if one is set
+    try:
+        with open(os.path.join(DATA_DIR, "update_url.txt")) as f:
+            UPDATE_API = f.read().strip()
+    except OSError:
+        UPDATE_API = None
+UPDATE_EVERY = 3600
+
+
+def version_key(v):
+    """'v1.14' -> (1, 14), so 1.9 < 1.10."""
+    return tuple(int(x) for x in re.findall(r"\d+", str(v or "")))
+
+
+class Updater:
+    info = None  # the newer release on offer: {version, notes, zip, sha, page}
+    status = ""  # "", "updating", or what went wrong
+    checked = None
+    told = None  # version the user was last told about by a pop-up
+
+    @classmethod
+    def check(cls):
+        req = urllib.request.Request(UPDATE_API, headers={"User-Agent": UA, "Accept": "application/vnd.github+json"})
+        rel = json.loads(urllib.request.urlopen(req, timeout=30).read().decode("utf-8"))
+        cls.checked = time.time()
+        ver = str(rel.get("tag_name") or "").lstrip("vV")
+        assets = {a.get("name"): a.get("browser_download_url") for a in rel.get("assets") or []}
+        if rel.get("draft") or rel.get("prerelease") or version_key(ver) <= version_key(VERSION) \
+                or not assets.get("NCLTT.zip") or not assets.get("NCLTT.zip.sha256"):
+            cls.info = None
+            return
+        cls.info = {"version": ver, "notes": (rel.get("body") or "").strip()[:4000], "page": rel.get("html_url"),
+                    "zip": assets["NCLTT.zip"], "sha": assets["NCLTT.zip.sha256"]}
+        log(f"update available: v{ver}")
+        if cls.told != ver:
+            cls.told = ver
+            first = next((l.strip("-*• ").strip() for l in cls.info["notes"].splitlines() if l.strip("-*•# ").strip()), "")
+            show_toast(f"{APP_NAME} {ver} is available", (first[:120] + " · " if first else "") + "Open the app and click Update now.", quiet=True)
+        Tray.refresh()
+
+    @classmethod
+    def loop(cls):
+        if not FROZEN or not UPDATE_API:
+            return  # running from source (update with git), or a dev build with no test URL
+        cls.cleanup()
+        W.stop.wait(60)  # let the first board check go first
+        while not W.stop.is_set():
+            try:
+                cls.check()
+            except Exception as e:
+                log(f"update check failed: {e!r}")
+            W.stop.wait(UPDATE_EVERY)
+
+    @staticmethod
+    def cleanup():
+        """Delete the .exe an update replaced (it was still running then)."""
+        for _ in range(10):
+            try:
+                os.remove(sys.executable + ".old")
+                log("removed the previous version's .exe")
+            except FileNotFoundError:
+                return
+            except OSError:
+                time.sleep(1)
+
+    @classmethod
+    def apply(cls):
+        """Download, verify and install the release on offer, then restart. Runs in a thread."""
+        import hashlib
+        import io
+        import zipfile
+        info, exe = cls.info, sys.executable
+        if not info or not FROZEN or cls.status == "updating":
+            return
+        cls.status = "updating"
+        old, new = exe + ".old", exe + ".new"
+        try:
+            get = lambda url: urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=120).read()
+            data = get(info["zip"])
+            want = get(info["sha"]).decode("ascii", "replace").split()[0].lower()
+            if hashlib.sha256(data).hexdigest() != want:
+                raise ValueError("the download didn't match its checksum")
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                names = [n for n in z.namelist() if n.lower().endswith(".exe")]
+                if len(names) != 1:
+                    raise ValueError("the download has no app in it")
+                with open(new, "wb") as f:
+                    f.write(z.read(names[0]))
+                guide = next((n for n in z.namelist() if n.lower().endswith("how to use.txt")), None)
+                if guide:
+                    with open(os.path.join(os.path.dirname(exe), "How to use.txt"), "wb") as f:
+                        f.write(z.read(guide))
+            if os.path.exists(old):
+                os.remove(old)
+            os.rename(exe, old)  # allowed while it runs; overwriting it isn't
+            try:
+                os.rename(new, exe)
+            except OSError:
+                os.rename(old, exe)  # put the working version back
+                raise
+        except Exception as e:
+            cls.status = f"Update failed: {e}. Try again later, or download it from GitHub."
+            log(f"update to v{info['version']} failed: {e!r}")
+            try:
+                os.remove(new)
+            except OSError:
+                pass
+            return
+        log(f"updated to v{info['version']}; restarting")
+        show_toast(f"{APP_NAME} updated to {info['version']}", "Restarting now. Your reminders are kept.", quiet=True)
+        # Start the new .exe once this one has let go of its port. The reset flag makes it a fresh app,
+        # not a child of this one (which would look for this copy's temp folder, gone by then).
+        subprocess.Popen(f'cmd /c ping 127.0.0.1 -n 4 >nul & start "" "{exe}" --no-window',
+                         env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1"),
+                         creationflags=CREATE_NO_WINDOW | 0x00000008,  # DETACHED_PROCESS
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+        shutdown()
 
 
 # --------------------------------------------------------------------------
@@ -2055,6 +2307,9 @@ class Tray:
             pystray.MenuItem("Check the board now", lambda: W.wake.set()),
             pystray.MenuItem("Stop alarm sound", lambda: W.ack(None), visible=lambda item: bool(W.alarms)),
             pystray.MenuItem("Play a test alert", lambda: W.test_alarm()),
+            pystray.MenuItem(f"Update to {(Updater.info or {}).get('version')}",
+                             lambda: threading.Thread(target=Updater.apply, daemon=True).start(),
+                             visible=lambda item: bool(Updater.info)),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Quit (stop watching)", lambda: threading.Thread(target=shutdown, daemon=True).start()),
         ]
@@ -2159,6 +2414,7 @@ def main(open_ui=True):
     threading.Thread(target=register_app_identity, daemon=True).start()
     threading.Thread(target=register_uninstall, daemon=True).start()
     threading.Thread(target=W.loop, daemon=True).start()
+    threading.Thread(target=Updater.loop, daemon=True).start()
     Tray.start()
     log(f"v{VERSION} started on http://127.0.0.1:{PORT} (data: {DATA_DIR})")
     if open_ui:

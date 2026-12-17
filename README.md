@@ -93,6 +93,17 @@ times are editable in settings.json.
   AppData so they survive restarts and replacing the .exe with a new version.
 - A court that starts a second list later in the day (back at item 1) is handled.
 
+## Updates
+Every hour the app asks GitHub for the latest release. When there's a newer one it
+shows a pop-up once and a banner in the window with the release notes ("What's new").
+**Update now** (or tray > Update to …) downloads `NCLTT.zip`, checks it against
+`NCLTT.zip.sha256`, swaps in the new .exe and restarts; reminders are kept. Nothing
+installs without that click. Dev builds and source runs don't update themselves.
+
+To release: add the version's section to [CHANGELOG.md](CHANGELOG.md), bump `VERSION`
+in `ncltt.py` and `version_info*.txt`, then push a `vX.Y` tag. The Build workflow
+tests, builds and publishes the release with those notes.
+
 What it can't survive: NCLAT removing the live board entirely, or changing
 both the feed and the page layout at once. Then the parsing in
 `ncltt.py` needs updating and `build_exe.bat` rerun.
@@ -129,7 +140,8 @@ NCLTT runs only on your computer. It contacts only the official tribunal
 websites it needs: nclat.nic.in (display board, court lists, cause lists, case
 status), nclt.gov.in (NCLT display boards and cause lists) and
 efiling.nclt.gov.in (NCLT case status). The only things it sends them are the
-bench, case number or item you are looking up. Your reminders, settings and
+bench, case number or item you are looking up. Once an hour it also asks
+api.github.com whether a newer release exists (nothing about you is sent). Your reminders, settings and
 log stay on your computer (`%LOCALAPPDATA%\NCLTT`). There is no account,
 analytics or telemetry.
 

@@ -1,5 +1,6 @@
 # Builds NCLTT.exe from this repository's source, so the released (and signed) exe
-# can be traced to the code. Run it by hand (Actions > Build > Run workflow) or by pushing a v* tag.
+# can be traced to the code. Run it by hand (Actions > Build > Run workflow) to just build,
+# or push a vX.Y tag to also publish the release that the app's updater offers.
 name: Build
 
 on:
@@ -8,7 +9,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: read
+  contents: write  # to publish the release on a tag
 
 jobs:
   build:
@@ -30,10 +31,25 @@ jobs:
         shell: cmd
         run: echo.| build_exe.bat NCLTT
       - name: Package
-        run: Compress-Archive -Path dist\NCLTT.exe, "dist\How to use.txt" -DestinationPath NCLTT.zip
+        run: |
+          Compress-Archive -Path dist\NCLTT.exe, "dist\How to use.txt" -DestinationPath NCLTT.zip
+          "$((Get-FileHash NCLTT.zip -Algorithm SHA256).Hash.ToLower())  NCLTT.zip" | Set-Content -Encoding ascii NCLTT.zip.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: NCLTT
           path: |
             dist/NCLTT.exe
             NCLTT.zip
+            NCLTT.zip.sha256
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ((Select-String -Path ncltt.py -Pattern '^VERSION = "(.+)"').Matches.Groups[1].Value -ne $env:TAG.TrimStart('v')) { throw "VERSION in ncltt.py doesn't match tag $env:TAG" }
+          # This version's CHANGELOG section is the release notes, which the app shows as "What's new".
+          $notes = ((Get-Content CHANGELOG.md -Raw -Encoding utf8) -split '(?m)^## ' | Where-Object { $_ -match "^$([regex]::Escape($env:TAG))\s" }) -replace '^.*\r?\n', ''
+          if (-not $notes.Trim()) { throw "No CHANGELOG.md section for $env:TAG" }
+          $notes.Trim() + "`n`n---`n**Download NCLTT.zip below** (not `"Source code`"), unzip it and double-click NCLTT.exe. Already have NCLTT 1.14 or later? It offers this update itself." | Set-Content -Encoding utf8 notes.md
+          gh release create $env:TAG NCLTT.zip NCLTT.zip.sha256 --title "NCLTT $env:TAG" --notes-file notes.md

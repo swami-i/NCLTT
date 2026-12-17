@@ -38,6 +38,10 @@
   .hbtn.quit:hover{background:#7f1d1d;border-color:#7f1d1d}
 
   .banner-err{background:var(--warn-soft);color:var(--warn);border-bottom:1px solid #f6d3bd;padding:10px 32px;font-size:14px;display:none}
+  .banner-upd{background:#eef2f8;color:var(--ink);border-bottom:1px solid #d5deeb;padding:10px 32px;font-size:14px;display:none}
+  .banner-upd button{margin-left:10px;padding:4px 12px;border-radius:6px;border:0;background:var(--ink);color:#fff;font:inherit;font-size:13px;cursor:pointer}
+  .banner-upd details{margin-top:6px}
+  .banner-upd pre{white-space:pre-wrap;font:inherit;font-size:13px;margin:6px 0 0;max-height:160px;overflow:auto}
 
   main{max-width:1280px;margin:0 auto;padding:28px 32px 60px;display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:28px;align-items:start}
   @media (max-width:1000px){main{grid-template-columns:1fr}}
@@ -255,6 +259,7 @@
   <button class="hbtn quit" id="quitBtn" title="Stop watching and close the app">Quit</button>
 </header>
 <div class="banner-err" id="err"></div>
+<div class="banner-upd" id="upd"></div>
 
 <main>
   <section>
@@ -471,10 +476,11 @@ function endText(){
 }
 function niceDate(iso){ return iso ? new Date(iso + "T00:00:00").toLocaleDateString([], {weekday:"short", day:"numeric", month:"short", year:"numeric"}) : ""; }
 function followupNote(w){
-  const f = w.followup || {}, r = f.result, day = niceDate(w.not_reached);
+  const f = w.followup || {}, r = f.result, day = niceDate(w.date);
   const site = w.forum === "nclt" ? "https://efiling.nclt.gov.in/casehistorybeforeloginmenutrue.drt" : "https://nclat.nic.in/display-board/cases";
-  let s = w.unsure ? `May not have been reached on ${day} (the app was closed before the court rose).` : `Not reached on ${day}.`;
-  if (r && r.next_date && r.next_date > w.not_reached) s += ` <b>Next date: ${niceDate(r.next_date)}</b>${r.stage ? " · " + esc(r.stage) : ""}`;
+  let s = !w.not_reached ? "" : w.unsure ? `May not have been reached on ${day} (the app was closed before the court rose).`
+    : w.marked_done ? `Not reached on ${day} (the board marked it completed, but it was never called).` : `Not reached on ${day}.`;
+  if (r && r.next_date && r.next_date > w.date) s += ` <b>Next date: ${niceDate(r.next_date)}</b>${r.stage ? " · " + esc(r.stage) : ""}`;
   else if (r && /^dispos/i.test(r.status)) s += ` Case status shows it as <b>disposed</b>.`;
   else if (!f.done) s += ` Checking case status for the next date${f.checked ? ` (last checked ${clock(f.checked)}, not updated yet)` : "…"}`;
   else s += ` No new date found. <a href="${site}" target="_blank" rel="noopener">Check case status</a>.`;
@@ -512,7 +518,7 @@ function renderWatches(){
       <div class="bar"><i style="width:${w.active?pct:100}%"></i></div>
       <div class="w-foot"><span>${now}${st}</span><span>${w.active && togo!=null && !w.fired_alert ? `<b>${togo}</b> item${togo===1?"":"s"} until alert` : ""}</span></div>
       ${ctx}
-      ${w.not_reached ? followupNote(w) : ""}
+      ${w.followup ? followupNote(w) : ""}
       ${w.active ? `<div class="etas">
         ${etaBox(`Alert item ${fmt(w.alert_at)}`, w.eta_alert, w.fired_alert || (reached!=null && ap!=null && reached>=ap), "", w.pace ? "" : (w.pace_how||"waiting for court list"), w.late_alert)}
         ${w.my_item ? etaBox(`My item ${fmt(w.my_item)}`, w.eta_mine, w.fired_now, "mine", w.pace ? "" : (w.pace_how||"waiting for court list"), w.late_mine) : ""}
@@ -523,6 +529,25 @@ function renderWatches(){
   }).join(""));
 }
 
+let shownVersion = null, updKey = null;
+function renderUpdate(){
+  if (shownVersion && S.version && S.version !== shownVersion) { location.reload(); return; }  // updated: load the new page
+  shownVersion = shownVersion || S.version;
+  const u = S.update, st = S.update_status || "", box = $("#upd");
+  const key = JSON.stringify([u && u.version, st]);
+  if (key === updKey) return;  // re-render only on change, so "What's new" stays open
+  updKey = key;
+  box.style.display = u ? "block" : "none";
+  if (!u) return;
+  const busy = st === "updating";
+  setHTML(box, `⬆ <b>${esc(S.app)} ${esc(u.version)}</b> is available (you have ${esc(S.version)}).` +
+    (busy ? " <b>Updating…</b> the app will restart in a few seconds." : `<button id="updNow">Update now</button>`) +
+    (st && !busy ? `<div style="color:var(--warn);margin-top:6px">${esc(st)}</div>` : "") +
+    (u.notes ? `<details><summary>What's new</summary><pre>${esc(u.notes)}</pre></details>` : ""));
+  const b = $("#updNow");
+  if (b) b.onclick = async () => { b.disabled = true; try { await api("/api/update", {}); } catch(e) { alert(e.message); } refresh(); };
+}
+
 function renderStatus(){
   const dot = $("#dot"), txt = $("#pulseText");
   const left = Math.max(0, Math.round(S.next_check - Date.now()/1000));
@@ -531,6 +556,7 @@ function renderStatus(){
     (S.last_check ? `Checked ${clock(S.last_ok || S.last_check)} · next in ${left}s` : "Starting…");
   const e = $("#err"); e.style.display = S.error ? "block" : "none"; e.textContent = S.error ? "⚠ " + S.error + (S.last_ok ? ` Last good update: ${clock(S.last_ok)}.` : "") : "";
   $("#ver").textContent = `v${S.version || "?"}` + (S.source ? ` · source: ${S.source}` : "");
+  renderUpdate();
   const d = new Date(); $("#today").textContent = d.toLocaleDateString([], {weekday:"long", day:"numeric", month:"long", year:"numeric"}) + ` · board every ${S.check_every}s · court lists every ${Math.round(S.list_every/60)} min`;
 }
 

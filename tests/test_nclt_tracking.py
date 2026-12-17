@@ -11,7 +11,7 @@ sys.argv = ["test"]
 import ncltt as n  # noqa: E402
 
 toasts = []
-n.show_toast = lambda title, body: toasts.append(title)
+n.show_toast = lambda title, body, quiet=False: toasts.append(title)
 n.Sounder.start = classmethod(lambda cls: None)
 W = n.W
 W.save_watches = W.save_track = lambda *a: None
@@ -58,7 +58,7 @@ W.watches = [{"id": "a", "cid": "nclt1-2", "court": "Court II · NCLT New Delhi"
 t2, t4 = step("202", "IB-702/ND/2018")
 assert (t2["pos"], t2["pos_label"]) == (1, "202"), t2
 assert W.courts["nclt1-2"]["mode"] == "list" and W.courts["nclt1-4"]["mode"] == "board"
-for i, item in enumerate(["301", "302", "303", "304", "305", "306", "307", "203", "204"], start=2):
+for i, item in enumerate(["301", "302", "303", "304", "305", "306", "307", "308", "203", "204"], start=2):
     t2, _ = step(item)
     assert t2["pos"] == i and t2["odd"] is None, (item, t2)  # 202 -> 301 and 307 -> 203 are normal moves here
 assert not toasts, toasts  # alert at 205 must not fire at 301 just because 301 > 205
@@ -80,7 +80,10 @@ for bad, why in ((("203", "307"), "comes before"), (("196", "203"), "isn't on"))
 W.watches = W.watches[1:]  # drop the one just added
 
 # Not reached on NCLT only counts if the app watched the court come up to the item without it being called
-assert W.watches[0]["fired_now"] and not n.unheard(W.watches[0])
+assert W.watches[0]["fired_now"] and n.unheard(W.watches[0])  # seen once: not on long enough to count as heard
+W.watches[0]["on_since"] -= 20
+step("207")
+assert W.watches[0]["heard_secs"] >= 20 and not n.unheard(W.watches[0])
 assert n.unheard({"forum": "nclt", "watched_before": True}) and not n.unheard({"forum": "nclt"})
 
 # Case types, so a status lookup can tell CP/32 from CP(IB)/32 and Appeal/32 at the same bench
@@ -114,5 +117,33 @@ w = {"id": "t", "cid": "24", "court": "Court II · Principal Bench", "alert_at":
 W.watches = [w]
 W.evaluate(today)
 assert toasts[-1].startswith("Dalhousie Holdings Ltd v. DCM Shriram Ltd wasn't reached") and "383" not in toasts[-1], toasts[-1]
+
+# NCLAT list says Completed: only a hearing the app saw on the board for 15 s+ counts; either way, look up the next date
+ref = {"refs": [{"text": "Company Appeal(AT) No. 383/ND/2024", "num": 383, "year": 2024, "ia": False}], "text": "x"}
+W.lists["24"] = [{"item": "1", "value": 1, "case": "", "title": "", "status": "Completed"}]
+for secs, ended in ((0, "not_reached"), (20, "done")):
+    w = {"id": "c", "cid": "24", "court": "Court II · Principal Bench", "alert_at": 1, "my_item": 1.0, "date": today,
+         "active": True, "watched_before": True, "heard_secs": secs, "case_ref": ref, "fired_late": True, "created": noon}
+    W.watches, before = [w], len(toasts)
+    W.evaluate(today)
+    assert w["ended"] == ended and w["followup"]["done"] is False, w
+    assert bool(w.get("marked_done")) == (secs == 0), w
+    assert any(x.startswith("Item 1 wasn't reached") for x in toasts[before:]) == (secs == 0), toasts[before:]
+
+# Update check: offer only a newer, complete release, and pop up about it once.
+import io, json, urllib.request  # noqa: E401,E402
+real_urlopen, n.UPDATE_API = urllib.request.urlopen, "http://fake/releases/latest"
+def release(tag, names):
+    rel = {"tag_name": tag, "body": "- Faster lists\n- Fixes", "html_url": "x",
+           "assets": [{"name": a, "browser_download_url": "http://fake/" + a} for a in names]}
+    urllib.request.urlopen = lambda *a, **k: io.BytesIO(json.dumps(rel).encode())
+full = ["NCLTT.zip", "NCLTT.zip.sha256"]
+for tag, names, offered in (("v" + n.VERSION, full, False), ("v0.9", full, False), ("v99.1", ["NCLTT.zip"], False),
+                            ("v99.1", full, True), ("v99.1", full, True)):
+    release(tag, names); n.Updater.check()
+    assert bool(n.Updater.info) == offered, (tag, names, n.Updater.info)
+assert toasts.count(f"{n.APP_NAME} 99.1 is available") == 1, toasts  # told once, not every hour
+assert n.Updater.info["notes"].startswith("- Faster lists")
+urllib.request.urlopen = real_urlopen
 
 print("NCLT tracking tests: all passed")

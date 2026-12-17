@@ -131,6 +131,16 @@ GOOD TO KNOW
 - If it says it can't read the board, check your internet. It retries every 30 seconds.
 
 
+UPDATES
+-------
+The app checks for a new version once an hour. When there is one, you get a
+pop-up and a blue bar at the top of the window; "What's new" lists the changes.
+Click "Update now" (or tray icon > Update to ...): it downloads the new version,
+checks it, and restarts in a few seconds. Your reminders and settings are kept.
+Nothing changes until you click. You can also download it yourself from
+https://github.com/swami-i/NCLTT/releases/latest
+
+
 REMOVING THE APP
 ----------------
 After its first run the app is listed in Windows like any other program:
