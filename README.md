@@ -111,3 +111,6 @@ after exiting (and its folder only if it's empty).
 ## Data and logs
 Each user's reminders, settings and `log.txt` are in
 `%LOCALAPPDATA%\NCLTT`. When run from source, they're in `data/` instead.
+
+## License
+Free and open source under the [MIT License](LICENSE): use, copy, change and share it. It comes with no warranty; always confirm the status in court.
