@@ -123,6 +123,8 @@ Each user's reminders, settings and `log.txt` are in
 Free and open source under the [MIT License](LICENSE): use, copy, change and share it. It comes with no warranty; always confirm the status in court.
 
 ## Privacy
+Full privacy policy: https://swami-i.github.io/NCLTT/privacy.html
+
 NCLTT runs only on your computer. It contacts only the official tribunal
 websites it needs: nclat.nic.in (display board, court lists, cause lists, case
 status), nclt.gov.in (NCLT display boards and cause lists) and
@@ -141,6 +143,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 
 - Committers and reviewers: [swami-i](https://github.com/swami-i)
 - Approvers: [swami-i](https://github.com/swami-i)
+- Privacy policy: https://swami-i.github.io/NCLTT/privacy.html
 
 Every release is built from this repository's source by the
 [Build workflow](.github/workflows/build.yml) on GitHub Actions; only those
