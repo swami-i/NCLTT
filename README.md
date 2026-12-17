@@ -121,3 +121,33 @@ Each user's reminders, settings and `log.txt` are in
 
 ## License
 Free and open source under the [MIT License](LICENSE): use, copy, change and share it. It comes with no warranty; always confirm the status in court.
+
+## Privacy
+NCLTT runs only on your computer. It contacts only the official tribunal
+websites it needs: nclat.nic.in (display board, court lists, cause lists, case
+status), nclt.gov.in (NCLT display boards and cause lists) and
+efiling.nclt.gov.in (NCLT case status). The only things it sends them are the
+bench, case number or item you are looking up. Your reminders, settings and
+log stay on your computer (`%LOCALAPPDATA%\NCLTT`). There is no account,
+analytics or telemetry.
+
+This program will not transfer any information to other networked systems
+unless specifically requested by the user or the person installing or
+operating it.
+
+## Code signing policy
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+*(Applied for; releases are unsigned until the application is approved.)*
+
+- Committers and reviewers: [swami-i](https://github.com/swami-i)
+- Approvers: [swami-i](https://github.com/swami-i)
+
+Every release is built from this repository's source by the
+[Build workflow](.github/workflows/build.yml) on GitHub Actions; only those
+builds are signed, and each signing request is approved by hand.
+
+### What NCLTT changes on your system
+On first run it adds a Start menu shortcut (needed for Windows notifications),
+an entry in Settings > Apps > Installed apps, and a data folder in
+`%LOCALAPPDATA%\NCLTT`. Uninstalling it from Installed apps removes all three
+(see [How to use](dist/How%20to%20use.txt), "Removing the app").

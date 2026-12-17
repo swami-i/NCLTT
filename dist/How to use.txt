@@ -150,12 +150,6 @@ Quit), then open NCLTT.exe: it brings your settings and reminders across and
 replaces the old entry in Installed apps and the Start menu. Delete the old
 .exe afterwards.
 
-DEV BUILD
----------
-"NCLTT-dev.exe" is the test version. It says NCLTT-dev in its window, pop-ups
-and Installed apps, keeps its own reminders and settings
-(%LOCALAPPDATA%\NCLTT-dev) and can run alongside NCLTT without affecting it.
-
 
 TROUBLESHOOTING
 ---------------

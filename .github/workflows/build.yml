@@ -1,0 +1,39 @@
+# Builds NCLTT.exe from this repository's source, so the released (and signed) exe
+# can be traced to the code. Run it by hand (Actions > Build > Run workflow) or by pushing a v* tag.
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build tools
+        run: |
+          python -m venv .buildenv
+          .buildenv\Scripts\python.exe -m pip install --quiet -r requirements-build.txt
+      - name: Run tests
+        run: |
+          .buildenv\Scripts\python.exe tests\test_causelists.py
+          .buildenv\Scripts\python.exe tests\test_nclt_tracking.py
+      - name: Build NCLTT.exe
+        shell: cmd
+        run: echo.| build_exe.bat NCLTT
+      - name: Package
+        run: Compress-Archive -Path dist\NCLTT.exe, "dist\How to use.txt" -DestinationPath NCLTT.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NCLTT
+          path: |
+            dist/NCLTT.exe
+            NCLTT.zip

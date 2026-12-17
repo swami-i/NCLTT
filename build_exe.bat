@@ -11,10 +11,9 @@ set VER=version_info_dev.txt
 if /i "%NAME%"=="NCLTT" set VER=version_info.txt
 if not exist .buildenv\Scripts\python.exe (
   python -m venv .buildenv || goto :err
-  .buildenv\Scripts\python.exe -m pip install --quiet pyinstaller pystray pillow || goto :err
 )
-rem pypdf reads the cause-list PDFs (added in v1.13; installs into older build folders too)
-.buildenv\Scripts\python.exe -m pip install --quiet pypdf || goto :err
+rem Exact tool versions (the GitHub build uses the same file)
+.buildenv\Scripts\python.exe -m pip install --quiet -r requirements-build.txt || goto :err
 .buildenv\Scripts\python.exe -m PyInstaller --noconfirm --clean --onefile --windowed ^
   --name "%NAME%" --icon app.ico --version-file %VER% ^
   --add-data "ui.html;." --add-data "app.ico;." --add-data "court_tracker.png;." --add-data "make_shortcut.ps1;." --hidden-import pystray._win32 ncltt.py || goto :err
