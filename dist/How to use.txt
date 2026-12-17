@@ -1,0 +1,175 @@
+NCLTT (National Company Law Tribunal Tracker) - quick guide
+==========================================================
+
+Get an alert on your laptop when an NCLAT court, or a court at any NCLT bench,
+reaches your item number. It reads the official live display boards every
+30 seconds and the day's cause lists. Nothing to install.
+
+
+FIRST TIME
+----------
+1. Copy "NCLTT.exe" somewhere permanent, e.g. your Desktop or Documents.
+2. Double-click it.
+3. If Windows shows "Windows protected your PC", click "More info", then "Run anyway".
+   (This shows for any new app that isn't from a big publisher. You only see it once.)
+4. The app opens in its own window, laid out to fit on one screen. It also adds
+   itself to the Start menu, so next time you can just search "NCLTT" to open it.
+5. Optional: click "Test alert" once so you know what an alert looks and sounds like.
+
+
+SETTING A REMINDER
+------------------
+1. Click the court you're appearing in (or pick it from the "Which court?" list).
+2. Enter the item number you want to be alerted at.
+   Tip: put a few items before yours, so you have time to log in or walk over.
+3. Optional: enter YOUR item number. You'll then also be alerted when your item
+   is called, and warned if it gets passed over. The "2 / 3 / 5 / 10 items before"
+   buttons fill in the alert number for you.
+   Don't know the item number? Type the case number under it (e.g. 2558/ND/2026,
+   or "302 of 2024") and click Find: it looks it up in today's cause list.
+   If the number is on the list more than once (say as a main case and as an
+   IA), it asks which one you mean.
+4. Optional: tick "Notify me at every item change" to get a quiet pop-up each
+   time that court moves to a new item (no alarm sound). Untick it any time
+   with the pencil (✎).
+5. Click "Start watching".
+
+To change a reminder, click the pencil (✎) on it, change the numbers and
+press Save (or Enter). Its alerts are re-armed for the new numbers.
+You can set reminders for several courts at once. Each reminder shows how many
+items are left before it goes off, and names the matter by its parties
+(e.g. "Canara Bank v. Cleena Industries Pvt Ltd") once the app has read it from
+the cause list, the board or case status; until then it says "Item 24".
+
+
+NCLT BENCHES
+------------
+Click "NCLT benches" above the board and pick the bench. Its courts appear at
+once, and within a second show the item being heard and the case. Set
+reminders the same way. Every 30 seconds the app reads only the benches you
+have reminders for, plus the one on screen.
+NCLT numbers items in series (1, 2, 101, 102, 201...), so item 302 is not the
+302nd matter. Where today's cause list can be read, the app counts matters in
+the list's order ("matter 15 on today's cause list") and checks it against the
+case on the board. Bench PDFs differ a lot; when one can't be read reliably the
+app goes by the board's item numbers instead, and "Find" by case number isn't
+available for that court.
+
+
+IF YOUR MATTER ISN'T REACHED
+----------------------------
+If the court rises for the day (or the day ends) and your item was never
+called, you get a "not reached" pop-up. The app then looks up the case on the
+NCLAT / NCLT case status pages and tells you the next date once it's published.
+It checks again every few hours (also after you reopen the app) for up to
+about three days, and shows the result on the reminder card. If it can't find
+the case number, the card links to the case status page so you can check.
+
+
+HOW IT KNOWS WHERE THE COURT IS
+-------------------------------
+Courts don't always go in order: they skip matters, pass them over and call
+them back, so the board can jump (1, 2, 3, then 12, then 11...). The app uses
+two sources together:
+- The live board (every 30 seconds) shows what is being heard right now.
+- Each court's full list for the day (every 3 minutes, and straight away
+  when the board jumps) shows which items are Completed, Passed over or
+  Yet to be taken.
+A big jump or a step back is marked "Out of turn" and does NOT set off your
+alert. The card shows "Court is up to item X": where the court has really
+got to. Your reminder also shows how many matters are still to go before yours.
+If the board shows YOUR item number, you're alerted at once, even out of turn.
+The "Court timeline" under the board lists every move since the app opened,
+for the courts on the tab you have open (NCLAT, or the NCLT bench you picked).
+
+TIME ESTIMATES
+--------------
+As soon as you type an item number, the form shows roughly when it will come up.
+You can't enter an item beyond the last item on that court's list for today.
+If an item would only come up after the court usually rises (4:30 PM), the form
+and the reminder card warn you, and you get one pop-up if that happens later in
+the day. "Clear details" (top right of New reminder) empties the form.
+Court hours (default 10:30 AM to 4:30 PM) and the lunch break (default 1:00 to
+2:00 PM) can be changed with the "Court timings" button at the top of the app.
+Each reminder shows roughly how long until the alert item and until your item
+(e.g. "~25 min, around 12:45"). It works out the court's pace from how many
+matters it has finished since it sat at 10:30, skipping lunch (1:00-2:00), and
+after the app has watched for 20+ minutes it uses the court's recent pace.
+It's a rough guide: one long matter can throw it off. The alerts themselves
+go by item numbers, not by the estimate.
+
+Opening the app late (say at noon) is fine. It reads each court's full list
+for the day straight away, so where the court is and the time estimates are
+right from the start. Only the timeline begins when you open the app.
+
+
+WHEN IT GOES OFF
+----------------
+- A Windows notification from NCLTT pops up, naming the matter by its parties,
+- a chime repeats (for up to 3 minutes), and
+- a large alert appears in the app.
+Click "Got it" (or press Esc) to stop the chime. If you had closed the window,
+it opens again by itself when an alert goes off.
+
+
+GOOD TO KNOW
+------------
+- Keep the app running. You can minimise it or close the window: it keeps
+  watching in the background. To stop it completely, click "Quit".
+- While it runs, its scales icon sits in the hidden icons by the clock (the ^
+  arrow on the taskbar). Hover over it to see your reminders and time estimates.
+  Left-click opens the app. Right-click for a menu: Open, Check the board now,
+  Stop alarm sound, Play a test alert, and Quit (stop watching).
+  Tip: drag the icon from the ^ area onto the taskbar to keep it always visible.
+- Turn off "Do not disturb" / Focus on Windows, or the pop-up may be hidden
+  (the chime and the in-app alert still work).
+- Reminders are for today only. Item numbers start again each day.
+  A reminder whose matter wasn't reached stays on the list until its next date
+  is found.
+- The laptop must be on, awake and online.
+- The public board can lag a little behind the courtroom. Always confirm in court.
+- If it says it can't read the board, check your internet. It retries every 30 seconds.
+
+
+REMOVING THE APP
+----------------
+After its first run the app is listed in Windows like any other program:
+Settings > Apps > Installed apps (or Control Panel > Programs and Features)
+> NCLTT > Uninstall.
+That stops it and removes it, along with your reminders, settings, its Start
+menu entry and its notification setup. Other files in its folder (like this
+guide) are left alone.
+Tip: uninstall it this way rather than just deleting the .exe, or Windows will
+keep listing it.
+
+
+UPGRADING FROM "NCLAT ITEM WATCHER"
+----------------------------------
+NCLTT is the new name of NCLAT Item Watcher. Quit the old app (tray icon >
+Quit), then open NCLTT.exe: it brings your settings and reminders across and
+replaces the old entry in Installed apps and the Start menu. Delete the old
+.exe afterwards.
+
+DEV BUILD
+---------
+"NCLTT-dev.exe" is the test version. It says NCLTT-dev in its window, pop-ups
+and Installed apps, keeps its own reminders and settings
+(%LOCALAPPDATA%\NCLTT-dev) and can run alongside NCLTT without affecting it.
+
+
+TROUBLESHOOTING
+---------------
+- Nothing happens on double-click: give it about 10 seconds, it takes a moment
+  to start. If it's already running, double-clicking just brings the window back.
+- It always says it can't read the board, but nclat.nic.in opens fine in your
+  browser: your office network is probably blocking it. Send log.txt to IT.
+- The antivirus blocks it: ask IT to allow "NCLTT.exe".
+- A window saying "Hmmm... can't reach this page" (127.0.0.1 refused to
+  connect): it's an old app window that Edge reopened after the app had been
+  closed. Close it and open NCLTT from the Start menu. The app's own window
+  is now kept apart from your normal Edge, so this stops once the old windows
+  are closed.
+- Part of the window is cut off or needs scrolling: maximise the window, or
+  check Windows display scaling (Settings > System > Display > Scale).
+- Settings and a log file are kept in:  %LOCALAPPDATA%\NCLTT
+  (paste that into the File Explorer address bar). Send log.txt with any problem report.

@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NCLTT</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314213d'/%3E%3Cpath d='M32 13v38M18 23h28M18 23l-7 14h14zM46 23l-7 14h14zM22 51h20' stroke='%23d4af6a' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --ink:#14213d; --ink-2:#22325a; --paper:#f6f3ec; --card:#ffffff; --line:#e6e0d3;
+    --muted:#6b6f7b; --brass:#b88a3e; --brass-soft:#f4ead6;
+    --live:#1d8a5a; --live-soft:#e2f4ea; --idle:#9aa0ab; --warn:#c2410c; --warn-soft:#fdeee4;
+    --serif:"Cambria","Georgia","Times New Roman",serif;
+    --sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;-webkit-font-smoothing:antialiased}
+  button,input,select{font:inherit;color:inherit}
+  button{cursor:pointer}
+
+  /* ---------- header ---------- */
+  header{background:var(--ink);color:#fff;padding:18px 32px;display:flex;align-items:center;gap:18px;position:sticky;top:0;z-index:5;
+    box-shadow:0 6px 24px rgba(20,33,61,.18)}
+  .seal{width:44px;height:44px;border-radius:12px;background:var(--ink-2);display:grid;place-items:center;flex:none;border:1px solid rgba(212,175,106,.35)}
+  .brand h1{margin:0;font-family:var(--serif);font-weight:600;font-size:21px;letter-spacing:.2px}
+  .brand p{margin:2px 0 0;font-size:12.5px;color:#aab3c8;letter-spacing:.3px}
+  .spacer{flex:1}
+  .pulse{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
+    padding:8px 14px;border-radius:999px;font-size:13px;color:#dfe5f2;white-space:nowrap}
+  .dot{width:9px;height:9px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 0 rgba(74,222,128,.6);animation:beat 2s infinite}
+  .dot.err{background:#f97316;animation:none}
+  .dot.busy{background:#facc15}
+  @keyframes beat{0%{box-shadow:0 0 0 0 rgba(74,222,128,.55)}70%{box-shadow:0 0 0 9px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
+  .hbtn{background:transparent;border:1px solid rgba(255,255,255,.2);color:#fff;padding:8px 14px;border-radius:10px;font-size:13px;display:flex;gap:7px;align-items:center}
+  .hbtn:hover{background:rgba(255,255,255,.08)}
+  .hbtn.quit:hover{background:#7f1d1d;border-color:#7f1d1d}
+
+  .banner-err{background:var(--warn-soft);color:var(--warn);border-bottom:1px solid #f6d3bd;padding:10px 32px;font-size:14px;display:none}
+
+  main{max-width:1280px;margin:0 auto;padding:28px 32px 60px;display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:28px;align-items:start}
+  @media (max-width:1000px){main{grid-template-columns:1fr}}
+  h2{font-family:var(--serif);font-weight:600;font-size:19px;margin:0}
+  .sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:14px}
+  .sec-head small{color:var(--muted);font-size:13px}
+
+  /* ---------- court cards ---------- */
+  .bench{margin-bottom:26px}
+  .bench-label{font-size:11.5px;font-weight:600;letter-spacing:1.4px;text-transform:uppercase;color:var(--brass);margin:0 0 10px 2px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+  .court{position:relative;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:var(--radius);padding:16px 16px 14px;
+    transition:transform .15s, box-shadow .15s, border-color .15s;min-height:168px;display:flex;flex-direction:column}
+  .court:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(20,33,61,.09);border-color:#d7cdb7}
+  .court.sel{border-color:var(--ink);box-shadow:0 0 0 3px rgba(20,33,61,.12)}
+  .court .name{font-weight:600;font-size:14.5px}
+  .court .status{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;margin-top:6px;width:max-content}
+  .status.live{background:var(--live-soft);color:var(--live)}
+  .status.live::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--live)}
+  .status.off{background:#eef0f3;color:var(--muted)}
+  .court .num{font-family:var(--serif);font-size:46px;line-height:1;margin-top:14px;font-weight:600;letter-spacing:-1px}
+  .court .num.off{color:#c4c8cf}
+  .court .numlab{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:4px}
+  .court .tag{display:inline-block;margin-top:6px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--warn-soft);color:var(--warn);width:max-content}
+  .court .ctx{font-size:11.5px;color:var(--ink-2);margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);line-height:1.4}
+  .court .ctx b{font-weight:600}
+  .tl-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 12px}
+  .tl-tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tl-tab{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-size:12.5px}
+  .tl-tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .forum{display:flex;gap:8px;align-items:center;margin:-4px 0 16px;flex-wrap:wrap}
+  .forum select{width:auto;padding:6px 10px;border-radius:999px;font-size:13px}
+  .forum small{color:var(--muted);font-size:12.5px}
+  .timeline{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:6px 18px;max-height:340px;overflow:auto}
+  .ev{display:grid;grid-template-columns:64px 18px 1fr;gap:8px;align-items:start;padding:9px 0;border-bottom:1px solid #f1ede4;font-size:13.5px}
+  .ev:last-child{border-bottom:0}
+  .ev time{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12.5px;padding-top:1px}
+  .ev i{width:10px;height:10px;border-radius:50%;margin-top:5px;background:var(--live)}
+  .ev.jump i,.ev.back i{background:#e08a2c}
+  .ev.list i{background:var(--brass)}
+  .ev.session i{background:var(--idle)}
+  .ev.jump span,.ev.back span{color:#8a4b10}
+  .etas{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .eta{background:#f8f6f0;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .eta small{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+  .eta b{font-family:var(--serif);font-size:19px;font-weight:600;color:var(--ink)}
+  .eta span{font-size:12px;color:var(--muted);margin-left:4px}
+  .eta.mine{background:var(--brass-soft);border-color:#ead9b4}
+  .eta-note{font-size:11.5px;color:var(--muted);margin-top:6px}
+  .eta.late{background:var(--warn-soft);border-color:#f3c9ae}
+  .eta.late span{color:var(--warn)}
+  .late-note{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-size:12.5px;line-height:1.4}
+  .casefind{display:flex;gap:8px;margin-top:8px}
+  .casefind input{flex:1;font-size:13.5px;padding:9px 12px}
+  .casefind button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:0 14px;font-weight:600;font-size:13px}
+  .casefind button:hover{background:#f7f5ef}
+  #caseHint b{color:var(--ink)}
+  #caseHint .pick{border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 8px;margin:4px 4px 0 0;font-size:12px}
+  .opt{display:flex;gap:10px;align-items:flex-start;margin-top:16px;font-size:13.5px;font-weight:600;color:var(--ink);cursor:pointer}
+  .opt input{width:17px;height:17px;margin-top:2px;accent-color:var(--ink);flex:none}
+  .opt small{font-weight:400;color:var(--muted);font-size:12px}
+  .preview{margin-top:14px;display:none}
+  .preview .etas{margin-top:0}
+  .preview .pv-meta{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4}
+  .court .case{font-size:12px;color:var(--muted);margin-top:8px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .court .watching{position:absolute;top:12px;right:12px;background:var(--brass-soft);color:#7a5a22;font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px}
+
+  /* ---------- side panel ---------- */
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 2px 0 rgba(20,33,61,.03)}
+  .side{position:sticky;top:104px;display:flex;flex-direction:column;gap:22px}
+  .step{display:flex;gap:12px;margin-top:18px}
+  .step:first-of-type{margin-top:16px}
+  .badge{flex:none;width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font-size:13px;font-weight:600;display:grid;place-items:center;margin-top:2px}
+  .badge.ghost{background:#ece7dc;color:var(--muted)}
+  .step .body{flex:1;min-width:0}
+  label.l{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.45}
+  select,input[type=number],input[type=text]{width:100%;border:1.5px solid var(--line);background:#fcfbf8;border-radius:12px;padding:11px 12px;outline:none;transition:border-color .15s, box-shadow .15s}
+  select:focus,input:focus{border-color:var(--ink);box-shadow:0 0 0 3px rgba(20,33,61,.1);background:#fff}
+  .stepper{display:flex;align-items:stretch;border:1.5px solid var(--line);border-radius:14px;overflow:hidden;background:#fcfbf8}
+  .stepper:focus-within{border-color:var(--ink);box-shadow:0 0 0 3px rgba(20,33,61,.1)}
+  .stepper button{border:0;background:transparent;width:52px;font-size:22px;color:var(--ink-2)}
+  .stepper button:hover{background:#efeadf}
+  .stepper input{border:0;border-radius:0;text-align:center;font-family:var(--serif);font-size:30px;font-weight:600;padding:8px 0;background:transparent;box-shadow:none!important}
+  input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:12.5px}
+  .chip:hover{border-color:var(--ink);background:#f7f5ef}
+  .cta{width:100%;margin-top:22px;border:0;background:var(--ink);color:#fff;border-radius:14px;padding:14px 16px;font-weight:600;font-size:15px;
+    display:flex;align-items:center;justify-content:center;gap:10px;transition:background .15s, transform .1s}
+  .cta:hover{background:var(--ink-2)}
+  .cta:active{transform:scale(.99)}
+  .cta:disabled{background:#c9cdd6;cursor:not-allowed}
+  .formerr{color:var(--warn);font-size:13px;margin-top:10px;min-height:1px}
+  .summary{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--brass-soft);color:#6a4e1c;font-size:13.5px;line-height:1.45;display:none}
+
+  /* ---------- watches ---------- */
+  .watch{border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px;background:#fff}
+  .watch.done{background:#fafaf7;opacity:.8}
+  .watch.hot{border-color:#e9b872;background:#fffaf1}
+  .w-top{display:flex;align-items:flex-start;gap:10px}
+  .w-title{font-weight:600;font-size:14px}
+  .w-sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .x{margin-left:auto;border:0;background:transparent;color:var(--muted);width:28px;height:28px;border-radius:8px;font-size:18px;line-height:1;flex:none}
+  .x:hover{background:#f1ede4;color:var(--ink)}
+  .x.ed{margin-left:6px;font-size:15px}
+  .x.ed + .x{margin-left:0}
+  .edit-form{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+  .edit-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .edit-row label{font-size:12px;font-weight:600;color:var(--ink-2);display:block;margin-bottom:4px}
+  .edit-row input{font-family:var(--serif);font-size:20px;font-weight:600;text-align:center;padding:8px}
+  .edit-btns{display:flex;gap:8px;margin-top:12px}
+  .edit-btns button{flex:1;border-radius:10px;padding:9px;font-weight:600;font-size:13.5px}
+  .btn-save{border:0;background:var(--ink);color:#fff}
+  .btn-save:hover{background:var(--ink-2)}
+  .btn-cancel{border:1px solid var(--line);background:#fff}
+  .btn-cancel:hover{background:#f7f5ef}
+  .bar{height:8px;background:#efeadf;border-radius:999px;margin-top:12px;overflow:hidden;position:relative}
+  .bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--ink-2),var(--brass));border-radius:999px;transition:width .6s}
+  .w-foot{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-top:8px;gap:8px}
+  .w-foot b{color:var(--ink)}
+  .pill{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:#eef0f3;color:var(--muted);white-space:nowrap}
+  .pill.ok{background:var(--live-soft);color:var(--live)}
+  .pill.warn{background:var(--warn-soft);color:var(--warn)}
+  .empty{color:var(--muted);font-size:13.5px;text-align:center;padding:18px 8px 6px;line-height:1.5}
+  .linkbtn{border:0;background:none;color:var(--muted);font-size:12.5px;text-decoration:underline;padding:0}
+  .linkbtn:hover{color:var(--ink)}
+
+  footer{max-width:1280px;margin:0 auto;padding:0 32px 30px;color:var(--muted);font-size:12px;display:flex;gap:16px;flex-wrap:wrap}
+
+  /* ---------- alarm ---------- */
+  .alarm{position:fixed;inset:0;background:rgba(20,33,61,.72);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:50;padding:24px}
+  .alarm.on{display:flex}
+  .sheet{position:fixed;inset:0;background:rgba(20,33,61,.55);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:40;padding:24px}
+  .sheet.on{display:flex}
+  .sheet-card{background:#fff;border-radius:22px;max-width:460px;width:100%;padding:26px 28px 22px;box-shadow:0 30px 80px rgba(0,0,0,.3);animation:pop .25s ease-out}
+  .sheet-card h3{font-family:var(--serif);font-size:23px;margin:0 0 4px}
+  .sheet-card .sub{color:var(--muted);font-size:13px;margin:0 0 16px;line-height:1.45}
+  .tgroup{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+  .tgroup h4{margin:0 0 8px;font-size:13.5px;color:var(--ink)}
+  .tgroup .edit-row input{font-size:18px}
+  .alarm-card{background:#fff;border-radius:26px;max-width:520px;width:100%;padding:34px 34px 28px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.35);animation:pop .35s ease-out}
+  @keyframes pop{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}
+  .bell{width:84px;height:84px;margin:0 auto 14px;border-radius:50%;background:var(--brass-soft);display:grid;place-items:center;animation:ring 1.2s infinite}
+  .bell.now{background:#fde2e2}
+  @keyframes ring{0%,100%{transform:rotate(0)}10%{transform:rotate(-12deg)}20%{transform:rotate(12deg)}30%{transform:rotate(-8deg)}40%{transform:rotate(8deg)}50%{transform:rotate(0)}}
+  .alarm-card h3{font-family:var(--serif);font-size:27px;margin:0 0 8px;line-height:1.2}
+  .alarm-card p{color:var(--muted);margin:0 0 6px;font-size:15px;line-height:1.5}
+  .alarm-card .court-n{font-weight:600;color:var(--ink);margin-bottom:12px}
+  .alarm-card .cta{margin-top:22px;background:#b91c1c;font-size:16px}
+  .alarm-card .cta:hover{background:#991b1b}
+  .more{font-size:12.5px;color:var(--muted);margin-top:10px}
+
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:11px 18px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;z-index:60;pointer-events:none}
+  .toast.on{opacity:1;transform:translateX(-50%)}
+  .skeleton{background:linear-gradient(90deg,#eee9df 0%,#f7f4ee 50%,#eee9df 100%);background-size:200% 100%;animation:sh 1.3s infinite;border:0}
+  @keyframes sh{to{background-position:-200% 0}}
+
+  /* ---------- one-screen layout: no page scroll at 100% in a laptop-sized window ---------- */
+  @media (min-width:1001px){
+    body{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+    header{padding:9px 24px;flex:none}
+    .seal{width:36px;height:36px}
+    .brand h1{font-size:19px}
+    .brand p{font-size:12px;margin:0}
+    .hbtn{padding:6px 11px}
+    .pulse{padding:6px 12px}
+    main{flex:1;min-height:0;width:100%;padding:14px 24px 8px;gap:18px;grid-template-columns:minmax(0,1fr) 370px;align-items:stretch}
+    main > section{display:flex;flex-direction:column;min-height:0;overflow:auto;padding:2px}
+    .side{position:static;min-height:0;overflow:auto;gap:12px;padding:2px}
+    .sec-head{margin-bottom:6px}
+    .forum{margin:-2px 0 8px}
+    .bench{margin-bottom:8px}
+    .bench-label{margin-bottom:6px}
+    .grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+    .court{min-height:0;padding:9px 11px}
+    .court .status{margin-top:4px}
+    .court .numlab{margin-top:2px}
+    .court .num{font-size:29px;margin-top:6px}
+    .court .ctx{margin-top:5px;padding-top:5px;font-size:11px;line-height:1.3}
+    .court .case{margin-top:4px;-webkit-line-clamp:1}
+    .court .watching{top:8px;right:8px}
+    .tl-head{margin:0 0 6px}
+    .timeline{flex:1;min-height:80px;max-height:none}
+    .panel{padding:16px 18px;border-radius:16px}
+    .step,.step:first-of-type{margin-top:10px}
+    label.l{margin-bottom:4px;font-size:13.5px}
+    .hint{margin-top:4px;font-size:12px;line-height:1.35}
+    select,input[type=number],input[type=text]{padding:8px 11px}
+    .stepper input{font-size:24px;padding:4px 0}
+    .casefind{margin-top:6px}
+    .opt{margin-top:10px}
+    .cta{margin-top:12px;padding:11px 14px}
+    .watch{padding:11px;margin-top:8px}
+    footer{flex:none;width:100%;padding:4px 24px 8px;font-size:11.5px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="seal">
+    <svg width="26" height="26" viewBox="0 0 64 64" fill="none" stroke="#d4af6a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M32 13v38M18 23h28M18 23l-7 14h14zM46 23l-7 14h14zM22 51h20"/></svg>
+  </div>
+  <div class="brand">
+    <h1 id="appName" title="National Company Law Tribunal Tracker">NCLTT</h1>
+    <p id="today">Live display board</p>
+  </div>
+  <div class="spacer"></div>
+  <div class="pulse" title="The display boards are checked automatically"><span class="dot" id="dot"></span><span id="pulseText">Connecting…</span></div>
+  <button class="hbtn" id="checkNow" title="Check the board right now">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Check now</button>
+  <button class="hbtn" id="timingsBtn" title="Court hours and lunch break used for time estimates">🕒 Court timings</button>
+  <button class="hbtn" id="testBtn" title="Play a sample alert so you know what it looks and sounds like">🔔 Test alert</button>
+  <button class="hbtn quit" id="quitBtn" title="Stop watching and close the app">Quit</button>
+</header>
+<div class="banner-err" id="err"></div>
+
+<main>
+  <section>
+    <div class="sec-head"><h2>Live board</h2><small>Click a court to set a reminder for it</small></div>
+    <div class="forum" role="tablist" aria-label="Tribunal">
+      <button class="tl-tab" role="tab" data-forum="nclat">NCLAT</button>
+      <button class="tl-tab" role="tab" data-forum="nclt">NCLT benches</button>
+      <select id="ncltBench" aria-label="NCLT bench" hidden>
+        <option value="1">New Delhi (incl. Principal Bench)</option><option value="4">Ahmedabad</option><option value="3">Allahabad</option>
+        <option value="2">Amaravati</option><option value="8">Bengaluru</option><option value="7">Chandigarh</option>
+        <option value="5">Chennai</option><option value="13">Cuttack</option><option value="14">Guwahati</option>
+        <option value="10">Hyderabad</option><option value="17">Indore</option><option value="9">Jaipur</option>
+        <option value="15">Kochi</option><option value="16">Kolkata</option><option value="6">Mumbai</option>
+      </select>
+      <small id="forumNote"></small>
+    </div>
+    <div id="board">
+      <div class="grid"><div class="court skeleton"></div><div class="court skeleton"></div><div class="court skeleton"></div><div class="court skeleton"></div></div>
+    </div>
+    <div class="sec-head" style="margin-top:8px"><h2>Court timeline</h2><small id="tlNote">Every move on the board since the app opened, plus court-list updates</small></div>
+    <div class="tl-head"><div class="tl-tabs" id="tlTabs"></div></div>
+    <div class="timeline" id="timeline"><div class="empty">Nothing yet.</div></div>
+  </section>
+
+  <aside class="side">
+    <div class="panel">
+      <div style="display:flex;align-items:baseline;gap:10px">
+        <h2>New reminder</h2>
+        <span class="spacer"></span>
+        <button class="linkbtn" id="clearForm" title="Clear the court and item numbers">Clear details</button>
+      </div>
+
+      <div class="step">
+        <div class="badge">1</div>
+        <div class="body">
+          <label class="l" for="court">Which court?</label>
+          <select id="court"><option value="">Choose a court…</option></select>
+          <div class="hint" id="courtNow">Or click a court card on the left.</div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="badge" id="b2">2</div>
+        <div class="body">
+          <label class="l" for="alertAt">Alert me when the court reaches item</label>
+          <div class="stepper">
+            <button type="button" data-step="alertAt" data-d="-1" aria-label="minus">−</button>
+            <input id="alertAt" type="number" min="1" inputmode="numeric" placeholder="—">
+            <button type="button" data-step="alertAt" data-d="1" aria-label="plus">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="badge ghost">3</div>
+        <div class="body">
+          <label class="l" for="myItem">My item no. <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+          <input id="myItem" type="number" min="1" placeholder="e.g. 24">
+          <div class="casefind">
+            <input id="caseNo" type="text" placeholder="…or find it by case no., e.g. 2558/ND/2026" aria-label="Case number">
+            <button type="button" id="findCase">Find</button>
+          </div>
+          <div class="hint" id="caseHint"></div>
+          <div class="chips" id="leadChips" style="display:none">
+            <span class="hint" style="margin:3px 4px 0 0">Alert me</span>
+            <button class="chip" data-lead="2">2 items before</button>
+            <button class="chip" data-lead="3">3 before</button>
+            <button class="chip" data-lead="5">5 before</button>
+            <button class="chip" data-lead="10">10 before</button>
+          </div>
+          <div class="hint">Adds a second alert when your own item is called, and warns you if it's passed over.</div>
+        </div>
+      </div>
+
+      <label class="opt"><input type="checkbox" id="notifyMoves"> <span>Notify me at every item change<br><small>A silent pop-up each time this court moves to a new item.</small></span></label>
+      <div class="preview" id="preview"></div>
+      <div class="summary" id="summary"></div>
+      <button class="cta" id="startBtn" disabled>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        Start watching</button>
+      <div class="formerr" id="formErr"></div>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex;align-items:baseline;gap:10px">
+        <h2>Your reminders</h2>
+        <span class="spacer"></span>
+        <button class="linkbtn" id="clearDone" style="display:none">Clear finished</button>
+      </div>
+      <div id="watches"><div class="empty">No reminders yet.<br>Pick a court and an item number above.</div></div>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  <span>Data: nclat.nic.in live display board. There may be a delay; confirm the exact status in court.</span>
+  <span>Keep this app running (you can minimise it) to receive alerts.</span>
+  <span id="ver"></span>
+</footer>
+
+<div class="alarm" id="alarm" role="alertdialog" aria-modal="true">
+  <div class="alarm-card">
+    <div class="bell" id="bell"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#b45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
+    <h3 id="aTitle"></h3>
+    <p class="court-n" id="aCourt"></p>
+    <p id="aBody"></p>
+    <button class="cta" id="ackBtn">Got it — stop the alarm</button>
+    <div class="more" id="aMore"></div>
+  </div>
+</div>
+<div class="sheet" id="timings" role="dialog" aria-modal="true" aria-labelledby="tTitle">
+  <div class="sheet-card">
+    <h3 id="tTitle">Court timings</h3>
+    <p class="sub">Used for the time estimates: no matters are counted during lunch, and items expected after the court rises are flagged.</p>
+    <div class="tgroup"><h4>Court hours</h4>
+      <div class="edit-row">
+        <div><label for="tStart">Court starts</label><input id="tStart" type="time"></div>
+        <div><label for="tEnd">Court rises</label><input id="tEnd" type="time"></div>
+      </div></div>
+    <div class="tgroup"><h4>Lunch break</h4>
+      <div class="edit-row">
+        <div><label for="tL0">From</label><input id="tL0" type="time"></div>
+        <div><label for="tL1">To</label><input id="tL1" type="time"></div>
+      </div></div>
+    <div class="formerr" id="tErr"></div>
+    <div class="edit-btns"><button class="btn-cancel" id="tCancel">Cancel</button><button class="btn-save" id="tSave">Save timings</button></div>
+    <div style="text-align:center;margin-top:12px"><button class="linkbtn" id="tReset">Reset to defaults (10:30–4:30, lunch 1:00–2:00)</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+let S = null, selected = "", firstLoad = true, originalTitle = document.title, flashTimer = null;
+
+const fmt = v => v == null ? "—" : (Number.isInteger(v) ? String(v) : String(v));
+const clock = t => t ? new Date(t*1000).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}) : "—";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function api(path, body){
+  let r;
+  try { r = await fetch(path, body === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)}); }
+  catch(e) { throw new Error("Can't reach the app. It may have been closed with Quit: open NCLTT again and retry."); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Something went wrong");
+  return j;
+}
+function setHTML(el, h){ if (el._h !== h){ el.innerHTML = h; el._h = h; } }
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("on"),2600); }
+
+/* ---------------- render ---------------- */
+function courtLabel(c){ return `${c.name} · ${c.bench}`; }
+function reachedFor(cid){ return S.day_max[cid] ?? null; }
+/* NCLT courts with a readable cause list run in list order (Delhi II: 202, 301...307, 203...), so compare positions, not numbers */
+function listMode(c){ return !!(c && c.mode === "list" && c.order); }
+function posOf(c, item){ return item == null || isNaN(item) ? null : listMode(c) ? (c.order[fmt(item)] ?? null) : item; }
+function itemAt(c, p){ if (!listMode(c)) return p; const e = Object.entries(c.order).find(([, v]) => v === p); return e ? +e[0] : null; }
+function courtPos(c){ return !c ? null : listMode(c) ? (((S.track||{})[c.cid]||{}).pos ?? null) : reachedFor(c.cid); }
+
+let forum = localStorage.forum || "nclat", ncltCode = localStorage.ncltCode || "1";
+function shown(c){ return (c.forum || "nclat") === forum && (forum === "nclat" || c.code === ncltCode); }
+function renderBoard(){
+  const watched = new Set(S.watches.filter(w=>w.active).map(w=>w.cid));
+  const benches = {};
+  document.querySelectorAll("[data-forum]").forEach(b => { b.classList.toggle("on", b.dataset.forum === forum); b.setAttribute("aria-selected", b.dataset.forum === forum); });
+  $("#ncltBench").hidden = forum !== "nclt"; $("#ncltBench").value = ncltCode;
+  $("#forumNote").textContent = forum === "nclt" ? "Item order comes from today's cause list where it can be read; otherwise from the board's item numbers." : "";
+  S.courts.filter(shown).forEach(c => (benches[c.bench] ||= []).push(c));
+  setHTML($("#board"), Object.entries(benches).map(([b, list]) => `
+    <div class="bench"><div class="bench-label">${esc(b)}</div><div class="grid">
+    ${list.map(c => {
+      const live = c.in_session, last = reachedFor(c.cid), t = (S.track||{})[c.cid] || {};
+      const num = live ? c.current_label : (last != null ? fmt(last) : "—");
+      const odd = live && t.odd ? (t.odd.kind === "jump" ? "Out of turn" : "Recalled earlier matter") : "";
+      const lc = t.list_counts;
+      const ctx = (t.pos != null || lc) ? `<span class="ctx">Court is up to <b>item ${esc(t.pos_label || fmt(t.pos))}</b>${c.mode === "list" ? ` · matter ${t.pos} on today's cause list` : ""}${lc ? ` · ${lc.pending} of ${lc.total} still to be taken` : ""}${c.pace ? `<br>~${c.pace} min per matter` : ""}${t.list_at ? `${c.pace ? " · " : "<br>"}list ${clock(t.list_at)}` : ""}</span>` : "";
+      return `<button class="court ${selected===c.cid?"sel":""}" data-cid="${c.cid}">
+        ${watched.has(c.cid) ? '<span class="watching">🔔 Watching</span>' : ""}
+        <span class="name">${esc(c.name)}</span>
+        <span class="status ${live?"live":"off"}">${live ? "In session" : "Not in session"}</span>
+        <span class="num ${live?"":"off"}">${esc(num)}</span>
+        <span class="numlab">${live ? "On the board now" : (last!=null ? "Court is up to" : "No item yet")}</span>
+        ${odd ? `<span class="tag">${odd}</span>` : ""}
+        ${live && c.title ? `<span class="case" title="${esc(c.title)}">${esc(c.title)}</span>` : ""}
+        ${ctx}
+      </button>`;}).join("")}
+    </div></div>`).join("") || `<div class="empty">${forum === "nclt" ? "Reading this bench's board and today's cause lists…" : "The board returned no courts."}</div>`);
+}
+
+function renderSelect(){
+  const sel = $("#court"), keep = sel.value || selected;
+  const opts = S.courts.filter(c => shown(c) || c.cid === keep).map(c => `<option value="${c.cid}">${esc(courtLabel(c))}${c.in_session ? " — now at item "+esc(c.current_label) : ""}</option>`).join("");
+  if (sel._sig !== opts){ sel.innerHTML = '<option value="">Choose a court…</option>' + opts; sel._sig = opts; sel.value = keep; }
+  const c = S.courts.find(c=>c.cid===sel.value);
+  setHTML($("#courtNow"), c ? (c.in_session ? `Right now: <b>item ${esc(c.current_label)}</b>` + (c.case ? ` · ${esc(c.case)}` : "") :
+      (reachedFor(c.cid)!=null ? `Not in session · last item today was <b>${fmt(reachedFor(c.cid))}</b>` : "Not in session right now — that's fine, I'll keep watching.")) :
+    "Or click a court card on the left.");
+}
+
+function etaText(ts){
+  if (!ts) return null;
+  const mins = Math.max(0, Math.round((ts*1000 - Date.now())/60000));
+  const dur = mins < 1 ? "any moment" : mins < 60 ? `~${mins} min` : `~${Math.floor(mins/60)} h ${String(mins%60).padStart(2,"0")} m`;
+  return {dur, at: clock(ts)};
+}
+function etaBox(label, ts, done, cls, why, late){
+  const e = etaText(ts);
+  const val = done ? `<b>Reached</b>` : e ? `<b>${e.dur}</b><span>≈ ${e.at}${late ? " · after court rises" : ""}</span>` : `<b>—</b><span>${esc(why)}</span>`;
+  return `<div class="eta ${cls} ${late && !done ? "late" : ""}"><small>${label}</small>${val}</div>`;
+}
+function endText(){
+  const [h, m] = String(S.court_end || "16:30").split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2,"0")} ${h >= 12 ? "PM" : "AM"}`;
+}
+function niceDate(iso){ return iso ? new Date(iso + "T00:00:00").toLocaleDateString([], {weekday:"short", day:"numeric", month:"short", year:"numeric"}) : ""; }
+function followupNote(w){
+  const f = w.followup || {}, r = f.result, day = niceDate(w.not_reached);
+  const site = w.forum === "nclt" ? "https://efiling.nclt.gov.in/casehistorybeforeloginmenutrue.drt" : "https://nclat.nic.in/display-board/cases";
+  let s = w.unsure ? `May not have been reached on ${day} (the app was closed before the court rose).` : `Not reached on ${day}.`;
+  if (r && r.next_date && r.next_date > w.not_reached) s += ` <b>Next date: ${niceDate(r.next_date)}</b>${r.stage ? " · " + esc(r.stage) : ""}`;
+  else if (r && /^dispos/i.test(r.status)) s += ` Case status shows it as <b>disposed</b>.`;
+  else if (!f.done) s += ` Checking case status for the next date${f.checked ? ` (last checked ${clock(f.checked)}, not updated yet)` : "…"}`;
+  else s += ` No new date found. <a href="${site}" target="_blank" rel="noopener">Check case status</a>.`;
+  return `<div class="late-note" style="background:#eef2f8;color:var(--ink)">${s}</div>`;
+}
+function lateNote(item){
+  return `<div class="late-note">⚠ At the current pace, item ${fmt(item)} would come up after the court usually rises (${endText()}). It may not be reached today. Rough estimate only.</div>`;
+}
+let editing = null;  // id of the reminder being edited (pauses live refresh of the list)
+function renderWatches(){
+  const box = $("#watches");
+  if (editing && S.watches.some(w => w.id === editing)) return;
+  editing = null;
+  $("#clearDone").style.display = S.watches.some(w=>!w.active) ? "" : "none";
+  if (!S.watches.length){ setHTML(box, '<div class="empty">No reminders yet.<br>Pick a court and an item number above.</div>'); return; }
+  setHTML(box, S.watches.map(w => {
+    const c = S.courts.find(c=>c.cid===w.cid);
+    const reached = courtPos(c), target = posOf(c, w.my_item || w.alert_at), ap = posOf(c, w.alert_at);
+    const pct = reached == null || !target ? 0 : Math.max(3, Math.min(100, reached / target * 100));
+    const togo = reached == null || ap == null ? null : Math.max(0, Math.ceil(ap - reached));
+    let pill = "", cls = "";
+    if (!w.active) { pill = w.not_reached ? `<span class="pill warn">Not reached${w.unsure ? "?" : ""}</span>` : w.ended === "expired" ? '<span class="pill">Expired</span>' : '<span class="pill ok">Done ✓</span>'; cls = "done"; }
+    else if (w.fired_alert) { pill = '<span class="pill warn">Alerted</span>'; cls = "hot"; }
+    else if (togo != null && togo <= 2) { pill = `<span class="pill warn">${togo} to go</span>`; cls="hot"; }
+    else pill = '<span class="pill ok">Watching</span>';
+    const t = (S.track||{})[w.cid] || {};
+    const boardOdd = c && c.in_session && t.odd ? ` <span style="color:var(--warn)">(board: ${esc(c.current_label)}, out of turn)</span>` : "";
+    const now = reached!=null ? `Court is up to <b>${fmt(reached)}</b>${boardOdd}` : "Not started yet";
+    const st = w.my_status ? ` · your item: <b>${esc(w.my_status)}</b>` : "";
+    const ctx = w.my_item && w.ahead != null && w.active ? `<div class="w-sub" style="margin-top:6px"><b>${w.ahead}</b> matter${w.ahead===1?"":"s"} still to go before yours${w.skipped ? ` · ${w.skipped} skipped earlier (may be recalled)` : ""}${w.list_at ? ` · court list ${clock(w.list_at)}` : ""}</div>` : "";
+    return `<div class="watch ${cls}">
+      <div class="w-top"><div style="min-width:0"><div class="w-title">${esc(w.court)}</div>
+        <div class="w-sub">Alert at item <b>${fmt(w.alert_at)}</b>${w.my_item ? ` · my item <b>${fmt(w.my_item)}</b>` : ""}${w.case_title || w.case_no ? ` · <span title="${esc(w.case_no || "")}">${esc(w.case_title || w.case_no)}</span>` : ""}${w.notify_moves && w.active ? " · 🔔 every item change" : ""}${w.date!==S.today ? ` · ${esc(w.date)}` : ""}</div></div>
+        ${pill}<button class="x ed" data-edit="${w.id}" title="Edit this reminder">✎</button><button class="x" data-del="${w.id}" title="Remove this reminder">×</button></div>
+      <div class="bar"><i style="width:${w.active?pct:100}%"></i></div>
+      <div class="w-foot"><span>${now}${st}</span><span>${w.active && togo!=null && !w.fired_alert ? `<b>${togo}</b> item${togo===1?"":"s"} until alert` : ""}</span></div>
+      ${ctx}
+      ${w.not_reached ? followupNote(w) : ""}
+      ${w.active ? `<div class="etas">
+        ${etaBox(`Alert item ${fmt(w.alert_at)}`, w.eta_alert, w.fired_alert || (reached!=null && ap!=null && reached>=ap), "", w.pace ? "" : (w.pace_how||"waiting for court list"), w.late_alert)}
+        ${w.my_item ? etaBox(`My item ${fmt(w.my_item)}`, w.eta_mine, w.fired_now, "mine", w.pace ? "" : (w.pace_how||"waiting for court list"), w.late_mine) : ""}
+      </div>
+      ${(w.my_item ? w.late_mine : w.late_alert) ? lateNote(w.my_item || w.alert_at) : ""}
+      <div class="eta-note">${w.pace ? `Estimate: ~${w.pace} min per matter (${esc(w.pace_how)}), lunch ${esc((S.lunch||"").replace("-", "–"))} skipped. Rough guide only.` : "Time estimate appears once the court has heard a couple of matters."}</div>` : ""}
+    </div>`;
+  }).join(""));
+}
+
+function renderStatus(){
+  const dot = $("#dot"), txt = $("#pulseText");
+  const left = Math.max(0, Math.round(S.next_check - Date.now()/1000));
+  dot.className = "dot" + (S.error ? " err" : (S.checking ? " busy" : ""));
+  txt.textContent = S.checking ? "Checking the board…" :
+    (S.last_check ? `Checked ${clock(S.last_ok || S.last_check)} · next in ${left}s` : "Starting…");
+  const e = $("#err"); e.style.display = S.error ? "block" : "none"; e.textContent = S.error ? "⚠ " + S.error + (S.last_ok ? ` Last good update: ${clock(S.last_ok)}.` : "") : "";
+  $("#ver").textContent = `v${S.version || "?"}` + (S.source ? ` · source: ${S.source}` : "");
+  const d = new Date(); $("#today").textContent = d.toLocaleDateString([], {weekday:"long", day:"numeric", month:"long", year:"numeric"}) + ` · board every ${S.check_every}s · court lists every ${Math.round(S.list_every/60)} min`;
+}
+
+function renderAlarm(){
+  const al = S.alarms, box = $("#alarm");
+  if (!al.length){ box.classList.remove("on"); stopFlash(); return; }
+  const a = al[0];
+  $("#aTitle").textContent = a.title;
+  $("#aCourt").textContent = a.court;
+  $("#aBody").textContent = a.body;
+  $("#bell").className = "bell" + (a.kind==="now" ? " now" : "");
+  $("#aMore").textContent = al.length > 1 ? `+${al.length-1} more alert${al.length>2?"s":""}` : "";
+  $("#ackBtn").textContent = al.length > 1 ? "Got it — next alert" : "Got it — stop the alarm";
+  if (!box.classList.contains("on")) { box.classList.add("on"); startFlash(a.title); }
+}
+function startFlash(t){ stopFlash(); let on=false; flashTimer=setInterval(()=>{document.title=(on=!on)?"🔔 "+t:originalTitle},900); }
+function stopFlash(){ clearInterval(flashTimer); document.title = originalTitle; }
+
+/* Live estimate for the form (asks the app, which fetches the court list if needed). */
+let EST = null, estSig = "", estAt = 0, estPending = "", estTimer = null;
+function formSig(){ return [$("#court").value, $("#alertAt").value.trim(), $("#myItem").value.trim()].join("|"); }
+function wantEstimate(){
+  const sig = formSig(), [cid, a, m] = sig.split("|");
+  if (!cid || (!a && !m)) { EST = null; estSig = ""; return; }
+  if ((sig === estSig && Date.now() - estAt < 60000) || sig === estPending) return;
+  estPending = sig; clearTimeout(estTimer);
+  estTimer = setTimeout(async () => {
+    try {
+      const r = await api("/api/estimate", {cid, alert_at: a, my_item: m});
+      if (formSig() === sig){ EST = r; estSig = sig; estAt = Date.now(); }
+    } catch(e) { if (formSig() === sig){ EST = null; estSig = sig; estAt = Date.now(); } }
+    if (estPending === sig) estPending = "";
+    updateForm();
+  }, 350);
+}
+function renderPreview(cid, a, m){
+  const pv = $("#preview");
+  const est = EST && estSig === formSig() ? EST : null;
+  if (!cid || !(a >= 1 || m >= 1) || !est || (est.alert && est.alert.too_big) || (est.mine && est.mine.too_big)){
+    pv.style.display = "none"; setHTML(pv, ""); return;
+  }
+  const why = est.have_list ? (est.pace_how || "not enough matters done yet") : "court list not available";
+  const box = (lab, r, cls) => r ? etaBox(lab, r.eta, r.reached, cls, why, r.late) : "";
+  const main = est.mine || est.alert;
+  const meta = [];
+  if (est.max_item != null) meta.push(`Today's list goes up to item <b>${fmt(est.max_item)}</b>`);
+  if (est.pos != null) meta.push(`court is up to item <b>${fmt(est.pos)}</b>`);
+  if (main && main.ahead != null && !main.reached) meta.push(`<b>${main.ahead}</b> matter${main.ahead===1?"":"s"} to go before item ${fmt(main.item)}`);
+  const how = est.pace ? `Estimate: ~${est.pace} min per matter (${esc(est.pace_how)}), lunch skipped. Rough guide only.` : "";
+  setHTML(pv, `<div class="etas" style="${est.alert && est.mine ? "" : "grid-template-columns:1fr"}">
+      ${box(`Alert item ${est.alert ? fmt(est.alert.item) : ""}`, est.alert, "")}${box(`My item ${est.mine ? fmt(est.mine.item) : ""}`, est.mine, "mine")}</div>
+    ${main && main.late && !main.reached ? lateNote(main.item) : ""}
+    <div class="pv-meta">${meta.join(" · ")}${meta.length ? ". " : ""}${how}</div>`);
+  pv.style.display = "block";
+}
+
+function updateForm(){
+  const cid = $("#court").value, a = parseFloat($("#alertAt").value), m = parseFloat($("#myItem").value);
+  $("#leadChips").style.display = m > 0 ? "flex" : "none";
+  wantEstimate();
+  const c = S ? S.courts.find(c=>c.cid===cid) : null;
+  const top = c && c.max_item != null ? c.max_item : (EST && EST.cid === cid ? EST.max_item : null);
+  const cc = c, offList = listMode(c) ? [a, m].find(v => v >= 1 && posOf(c, v) == null) : null;
+  const tooBig = !listMode(c) && top != null && (a > top || m > top);
+  const early = m > 0 && a >= 1 && posOf(c, m) != null && posOf(c, a) != null && posOf(c, m) < posOf(c, a);
+  const ok = cid && a >= 1 && !early && !tooBig && !offList;
+  $("#startBtn").disabled = !ok;
+  $("#formErr").textContent = tooBig ? `${c ? c.name : "This court"}'s list today only goes up to item ${fmt(top)}. Check the item number.` :
+    offList ? `Item ${fmt(offList)} isn't on this court's cause list today. Use an item number from the list.` :
+    (m > 0 && a >= 1 && posOf(cc, m) != null && posOf(cc, a) != null && posOf(cc, m) < posOf(cc, a)) ? "Your item can't be earlier than the alert item." : "";
+  renderPreview(cid, a, m);
+  const sum = $("#summary");
+  if (ok && S){
+    const c = S.courts.find(c=>c.cid===cid);
+    const reached = courtPos(c);
+    let s = `I'll check <b>${esc(courtLabel(c))}</b> every ${S.check_every} seconds and alert you when it reaches <b>item ${fmt(a)}</b>`;
+    s += m > 0 ? `, then again when your <b>item ${fmt(m)}</b> comes up.` : ".";
+    if (reached != null && posOf(c, a) != null && reached >= posOf(c, a)) s += ` <br>⚠ The court is already past item ${fmt(a)}, so you'll be alerted straight away.`;
+    sum.innerHTML = s; sum.style.display = "block";
+  } else sum.style.display = "none";
+}
+
+let tlCid = "";
+function renderTimeline(){
+  const tr = S.track || {};
+  const courts = S.courts.filter(shown);  // only the tab on screen: NCLAT, or the chosen NCLT bench
+  const ids = new Set(courts.map(c => c.cid));
+  const watched = S.watches.filter(w => w.active && ids.has(w.cid)).map(w=>w.cid);
+  const withEvents = courts.filter(c => (tr[c.cid]?.events||[]).length);
+  if (!ids.has(tlCid)) tlCid = (ids.has(selected) && selected) || watched[0] || withEvents[0]?.cid || courts[0]?.cid || "";
+  setHTML($("#tlTabs"), withEvents.concat(courts.filter(c=>c.cid===tlCid && !withEvents.includes(c))).map(c =>
+    `<button class="tl-tab ${c.cid===tlCid?"on":""}" data-tl="${c.cid}">${esc(c.name)}${c.bench!=="Principal Bench" ? " ("+esc(c.bench.replace(" Bench",""))+")" : ""}</button>`).join(""));
+  const ev = (tr[tlCid]?.events || []).slice().reverse();
+  setHTML($("#timeline"), ev.length ? ev.map(e => `<div class="ev ${e.kind}"><time>${clock(e.t)}</time><i></i><span>${esc(e.text)}</span></div>`).join("")
+    : '<div class="empty">Nothing recorded for this court yet. Moves appear here as the board changes.</div>');
+}
+$("#tlTabs").addEventListener("click", e => { const b = e.target.closest("[data-tl]"); if (b){ tlCid = b.dataset.tl; renderTimeline(); } });
+
+function render(){
+  renderStatus(); renderBoard(); renderSelect(); renderWatches(); renderTimeline(); renderAlarm(); updateForm();
+}
+
+async function refresh(){
+  try {
+    S = await api("/api/state" + (forum === "nclt" ? "?nclt=" + ncltCode : ""));
+    if ($("#appName").textContent !== S.app){ document.title = originalTitle = S.app; $("#appName").textContent = S.app; }  // "NCLTT-dev" on a dev build
+    render(); firstLoad = false; }
+  catch(e){ $("#pulseText").textContent = "App backend stopped"; $("#dot").className = "dot err"; }
+}
+
+/* ---------------- events ---------------- */
+function pickCourt(cid){
+  selected = cid; tlCid = cid; $("#court").value = cid;
+  const c = S.courts.find(c=>c.cid===cid);
+  if (!$("#alertAt").value){
+    const base = courtPos(c), next = base != null ? itemAt(c, Math.floor(base) + 5) : null;
+    $("#alertAt").value = next != null ? next : "";
+  }
+  render(); $("#alertAt").focus(); $("#alertAt").select();
+}
+document.querySelectorAll("[data-forum]").forEach(b => b.addEventListener("click", () => {
+  forum = localStorage.forum = b.dataset.forum; selected = ""; $("#court").value = ""; clearCase(); render(); refresh(); setTimeout(refresh, 600); }));
+$("#ncltBench").addEventListener("change", e => { ncltCode = localStorage.ncltCode = e.target.value; selected = ""; render(); refresh(); setTimeout(refresh, 600); });
+$("#board").addEventListener("click", e => { const b = e.target.closest(".court[data-cid]"); if (b) pickCourt(b.dataset.cid); });
+$("#court").addEventListener("change", e => { selected = e.target.value; render(); });
+$("#clearForm").addEventListener("click", () => {
+  selected = ""; $("#court").value = ""; $("#alertAt").value = ""; $("#myItem").value = ""; $("#notifyMoves").checked = false; clearCase();
+  $("#formErr").textContent = ""; EST = null; estSig = ""; render(); $("#court").focus();
+});
+["#alertAt","#myItem"].forEach(s => $(s).addEventListener("input", updateForm));
+
+/* Find my item from a case number, using today's cause list */
+let foundCase = null;  // {item, case} the user picked
+function clearCase(){ foundCase = null; $("#caseNo").value = ""; setHTML($("#caseHint"), ""); }
+function useCase(m){
+  foundCase = {item: m.item, case: m.case, title: m.title};
+  $("#myItem").value = m.item;
+  setHTML($("#caseHint"), `✓ <b>${esc(m.case)}</b> is <b>item ${m.item}</b> on today's list${m.title ? " · " + esc(m.title) : ""}`);
+  updateForm();
+}
+async function findCase(){
+  const cid = $("#court").value, q = $("#caseNo").value.trim();
+  if (!cid){ setHTML($("#caseHint"), "Pick the court first."); return; }
+  if (!q) return;
+  setHTML($("#caseHint"), "Looking in today's cause list…");
+  try {
+    const r = await api("/api/find_case", {cid, case: q});
+    const ok = r.matches.filter(m => !m.supp), supp = r.matches.filter(m => m.supp);
+    if (ok.length === 1) return useCase(ok[0]);
+    if (ok.length > 1){
+      setHTML($("#caseHint"), `That number is on the list more than once. Which one?<br>` +
+        ok.map((m, i) => `<button class="pick" data-pick="${i}">Item ${m.item}: ${esc(m.case)}</button>`).join(""));
+      $("#caseHint")._picks = ok; return;
+    }
+    setHTML($("#caseHint"), `<b>${esc(supp[0].case)}</b> is on today's <b>supplementary</b> list as item ${supp[0].item}S. ` +
+      `The board shows those as "${String(supp[0].item).padStart(2, "0")}S", which can't be tracked by item number yet. Set an alert item instead.`);
+  } catch(e){ setHTML($("#caseHint"), esc(e.message)); }
+}
+$("#findCase").addEventListener("click", findCase);
+$("#caseNo").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); findCase(); } });
+$("#caseHint").addEventListener("click", e => { const b = e.target.closest("[data-pick]"); if (b) useCase($("#caseHint")._picks[+b.dataset.pick]); });
+$("#myItem").addEventListener("input", () => { if (foundCase && parseFloat($("#myItem").value) !== foundCase.item){ foundCase = null; setHTML($("#caseHint"), ""); } });
+$("#court").addEventListener("change", clearCase);
+document.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => {
+  const i = $("#"+b.dataset.step); const v = (parseFloat(i.value) || 0) + +b.dataset.d; i.value = Math.max(1, v); updateForm();
+}));
+$("#leadChips").addEventListener("click", e => {
+  const b = e.target.closest("[data-lead]"); if (!b) return;
+  const c = S.courts.find(c=>c.cid===$("#court").value), m = parseFloat($("#myItem").value);
+  const p = posOf(c, m), v = p == null ? null : itemAt(c, Math.max(1, p - +b.dataset.lead));
+  if (v != null) $("#alertAt").value = v; updateForm();
+});
+$("#startBtn").addEventListener("click", async () => {
+  try {
+    const m = parseFloat($("#myItem").value);
+    await api("/api/watch", {cid: $("#court").value, alert_at: $("#alertAt").value, my_item: $("#myItem").value, notify_moves: $("#notifyMoves").checked,
+      case_no: foundCase && foundCase.item === m ? foundCase.case : "", case_title: foundCase && foundCase.item === m ? foundCase.title : ""});
+    clearCase();
+    toast("Reminder set — I'll keep an eye on it 👀");
+    $("#alertAt").value = ""; $("#myItem").value = ""; $("#notifyMoves").checked = false; EST = null; estSig = ""; refresh();
+  } catch(e){ $("#formErr").textContent = e.message; }
+});
+[$("#alertAt"), $("#myItem")].forEach(i => i.addEventListener("keydown", e => { if (e.key==="Enter" && !$("#startBtn").disabled) $("#startBtn").click(); }));
+function openEdit(id){
+  const w = S.watches.find(x => x.id === id); if (!w) return;
+  const card = document.querySelector(`#watches [data-edit="${id}"]`).closest(".watch");
+  editing = id;
+  card.classList.remove("done");
+  card.insertAdjacentHTML("beforeend", `<div class="edit-form">
+    <div class="edit-row">
+      <div><label for="eA">Alert at item</label><input id="eA" type="number" min="1" value="${fmt(w.alert_at)}"></div>
+      <div><label for="eM">My item (optional)</label><input id="eM" type="number" min="1" value="${w.my_item ? fmt(w.my_item) : ""}" placeholder="—"></div>
+    </div>
+    <label class="opt" style="margin-top:10px"><input type="checkbox" id="eN" ${w.notify_moves ? "checked" : ""}> <span>Notify me at every item change</span></label>
+    <div class="formerr" id="eErr"></div>
+    <div class="edit-btns"><button class="btn-cancel" data-cancel>Cancel</button><button class="btn-save" data-save="${id}">Save changes</button></div>
+  </div>`);
+  card.querySelectorAll(".etas, .eta-note, .late-note").forEach(el => el.style.display = "none");
+  const a = card.querySelector("#eA"); a.focus(); a.select();
+}
+function closeEdit(){ editing = null; $("#watches")._h = null; renderWatches(); }
+async function saveEdit(id){
+  const a = $("#eA").value, m = $("#eM").value;
+  try {
+    await api("/api/watch/update", {id, alert_at: a, my_item: m, notify_moves: $("#eN").checked});
+    toast("Reminder updated"); closeEdit(); refresh();
+  } catch(e){ $("#eErr").textContent = e.message; }
+}
+$("#watches").addEventListener("click", async e => {
+  const ed = e.target.closest("[data-edit]");
+  if (ed){ if (editing && editing !== ed.dataset.edit) closeEdit(); if (!editing) openEdit(ed.dataset.edit); return; }
+  if (e.target.closest("[data-cancel]")) return closeEdit();
+  const sv = e.target.closest("[data-save]"); if (sv) return saveEdit(sv.dataset.save);
+  const b = e.target.closest("[data-del]"); if (!b) return;
+  if (editing === b.dataset.del) editing = null;
+  await api("/api/watch/delete", {id: b.dataset.del}); toast("Reminder removed"); $("#watches")._h = null; refresh();
+});
+$("#watches").addEventListener("keydown", e => {
+  if (!editing) return;
+  if (e.key === "Enter") { e.preventDefault(); saveEdit(editing); }
+  if (e.key === "Escape") { e.stopPropagation(); closeEdit(); }
+});
+$("#clearDone").addEventListener("click", async () => { await api("/api/watches/clear", {}); refresh(); });
+$("#ackBtn").addEventListener("click", async () => { await api("/api/ack", {id: S.alarms[0]?.id}); refresh(); });
+$("#checkNow").addEventListener("click", async () => { await api("/api/check", {}); toast("Checking the board…"); setTimeout(refresh, 300); });
+/* Court timings tab */
+const pad = t => { const [h, m] = String(t).split(":"); return h.padStart(2, "0") + ":" + m; };
+function openTimings(){
+  if (!S) return;
+  const [l0, l1] = String(S.lunch).split("-");
+  $("#tStart").value = pad(S.court_start); $("#tEnd").value = pad(S.court_end);
+  $("#tL0").value = pad(l0); $("#tL1").value = pad(l1); $("#tErr").textContent = "";
+  $("#timings").classList.add("on"); $("#tStart").focus();
+}
+const closeTimings = () => $("#timings").classList.remove("on");
+async function saveTimings(body){
+  try {
+    await api("/api/settings/timings", body);
+    closeTimings(); toast("Court timings saved, estimates updated");
+    EST = null; estSig = ""; $("#watches")._h = null;
+    setTimeout(refresh, 1500); refresh();
+  } catch(e){ $("#tErr").textContent = e.message; }
+}
+$("#timingsBtn").addEventListener("click", openTimings);
+$("#tCancel").addEventListener("click", closeTimings);
+$("#tSave").addEventListener("click", () => saveTimings({court_start: $("#tStart").value, court_end: $("#tEnd").value,
+  lunch_start: $("#tL0").value, lunch_end: $("#tL1").value}));
+$("#tReset").addEventListener("click", () => saveTimings({reset: true}));
+$("#timings").addEventListener("click", e => { if (e.target.id === "timings") closeTimings(); });
+$("#timings").addEventListener("keydown", e => { if (e.key === "Escape") closeTimings(); if (e.key === "Enter") $("#tSave").click(); });
+$("#testBtn").addEventListener("click", async () => { await api("/api/test", {}); refresh(); });
+$("#quitBtn").addEventListener("click", async () => {
+  const active = S && S.watches.some(w=>w.active);
+  if (!confirm(active ? "Quit? Your reminders will stop until you open the app again." : "Quit " + ((S && S.app) || "NCLTT") + "?")) return;
+  await api("/api/quit", {}).catch(()=>{});
+  document.body.innerHTML = '<div style="display:grid;place-items:center;height:100vh;font-family:Cambria,Georgia,serif;color:#14213d;font-size:22px">Stopped. You can close this window.</div>';
+  setTimeout(() => window.close(), 800);
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && S && S.alarms.length) $("#ackBtn").click(); });
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

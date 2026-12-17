@@ -1,0 +1,9 @@
+# your reminders, logs and settings from source runs
+data/
+# build tools and output (the app is attached to GitHub releases instead)
+.buildenv/
+build/
+dist/*.exe
+*.spec
+*.zip
+__pycache__/

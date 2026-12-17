@@ -1,0 +1,118 @@
+"""NCLT courts: position follows the cause list's printed order, and alerts fire on the right matter.
+Run from the project folder:  python tests\\test_nclt_tracking.py   (no network: the board and lists are faked)
+"""
+import os
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+sys.argv = ["test"]
+import ncltt as n  # noqa: E402
+
+toasts = []
+n.show_toast = lambda title, body: toasts.append(title)
+n.Sounder.start = classmethod(lambda cls: None)
+W = n.W
+W.save_watches = W.save_track = lambda *a: None
+today = n.today_ist()
+
+delhi2 = n.nclt_entries(open(os.path.join(HERE, "fixtures", "nclt_delhi_court2.txt"), encoding="utf-8").read())
+n.CauseLists.nclt = {"1": {"day": today, "fetched": time.time(), "lists": {"2": delhi2}}}
+n.CauseLists.refresh_nclt = classmethod(lambda cls, code, day: None)
+board = {"item": None}
+
+
+def fake_get(url, *a, **k):
+    if not board["item"]:
+        return "<table><tr><th>Court No</th></tr></table>"
+    item, case = board["item"]
+    return (f"<table><tr><td><span>2</span> ( <span>New Delhi Bench 2</span> )</td><td>{item}</td>"
+            f"<td>{case}</td><td>A vs B</td></tr><tr><td><span>4</span></td><td>101</td><td>X</td><td>Y</td></tr></table>")
+
+
+n.http_get = fake_get
+W.nclt_views = {"1": time.time()}
+
+
+def step(item, case="?"):
+    board["item"] = (item, case)
+    courts = W.fetch_nclt(today)
+    with W.lock:
+        for cid, c in courts.items():
+            W.on_board(cid, c)
+        W.courts = courts
+        for cid, c in W.courts.items():  # what check() does after the board
+            if c.get("entries"):
+                W.lists[cid] = [{"item": str(e["item"]), "value": i + 1, "case": "", "title": "",
+                                 "status": "Yet to be taken" if W.tr(cid)["pos"] is None or i + 1 > W.tr(cid)["pos"] else ""}
+                                for i, e in enumerate(c.pop("entries"))]
+        W.last_ok = time.time()
+        W.evaluate(today)
+    return W.tr("nclt1-2"), W.tr("nclt1-4")
+
+
+W.watches = [{"id": "a", "cid": "nclt1-2", "court": "Court II · NCLT New Delhi", "alert_at": 205.0, "my_item": 207.0,
+              "date": today, "active": True, "created": time.time() - 999, "forum": "nclt",
+              "fired_late": True}]  # the "may not be reached today" warning depends on the clock; not tested here
+t2, t4 = step("202", "IB-702/ND/2018")
+assert (t2["pos"], t2["pos_label"]) == (1, "202"), t2
+assert W.courts["nclt1-2"]["mode"] == "list" and W.courts["nclt1-4"]["mode"] == "board"
+for i, item in enumerate(["301", "302", "303", "304", "305", "306", "307", "203", "204"], start=2):
+    t2, _ = step(item)
+    assert t2["pos"] == i and t2["odd"] is None, (item, t2)  # 202 -> 301 and 307 -> 203 are normal moves here
+assert not toasts, toasts  # alert at 205 must not fire at 301 just because 301 > 205
+assert W.watches[0]["ahead"] == 2, W.watches[0]["ahead"]  # 205 and 206 before 207
+step("205")
+assert any("reached item 205" in x for x in toasts), toasts
+step("207")
+assert any("207 is up NOW" in x for x in toasts), toasts
+
+# Reminders on a list-ordered court: 307 is heard before 203 here; off-list items are refused
+W.save_watches = lambda *a: None
+W.add_watch({"cid": "nclt1-2", "alert_at": "307", "my_item": "203"})
+for bad, why in ((("203", "307"), "comes before"), (("196", "203"), "isn't on")):
+    try:
+        W.add_watch({"cid": "nclt1-2", "alert_at": bad[0], "my_item": bad[1]})
+        raise AssertionError(f"{bad} accepted")
+    except ValueError as e:
+        assert why in str(e), e
+W.watches = W.watches[1:]  # drop the one just added
+
+# Not reached on NCLT only counts if the app watched the court come up to the item without it being called
+assert W.watches[0]["fired_now"] and not n.unheard(W.watches[0])
+assert n.unheard({"forum": "nclt", "watched_before": True}) and not n.unheard({"forum": "nclt"})
+
+# Case types, so a status lookup can tell CP/32 from CP(IB)/32 and Appeal/32 at the same bench
+assert [n.case_kind(t) for t in ("C.P. (IB)/226/CHE/2022", "IA(IBC)/1096/(CHE)2026", "IA(I.B.C)/1096/CHE/2026",
+                                 "CP/32(AHM)2022", "Appeal/32/AHM/2022")] == ["CPIB", "IAIBC", "IAIBC", "CP", "APPEAL"]
+
+# The board names a different case than the list for that item: the list was misread, so drop it
+step("208", "IB-1/ND/1999")
+assert W.courts["nclt1-2"]["mode"] == "board", W.courts["nclt1-2"]
+
+# No list: follow the board, series jumps (5 -> 101) aren't treated as out of turn
+W.tr("nclt1-4").update(pos=5.0, pos_label="5", board_label="5", mode="board")
+_, t4 = step("209")
+assert t4["pos"] == 101 and t4["odd"] is None, t4
+
+# App closed at noon, reopened next day: it can't know whether the item was heard in the afternoon
+noon = n.datetime(2026, 12, 16, 12, 0, tzinfo=n.IST).timestamp()
+for checked, unsure, title in ((noon, True, "Was item 1 reached"), (noon + 8 * 3600, False, "Item 1 wasn't reached")):
+    w = {"id": "z", "cid": "24", "court": "Court II · Principal Bench", "alert_at": 1, "my_item": 1.0, "date": "2026-12-16",
+         "active": True, "my_status": "Yet to be taken", "checked_at": checked, "created": noon}
+    W.watches = [w]
+    W.evaluate(today)
+    assert w["unsure"] is unsure and toasts[-1].startswith(title), (w, toasts[-1])
+
+# Pop-ups name the matter by its parties, not its case number
+assert n.case_name("Canara Bank\n VS\nCleena Industries Pvt Ltd") == "Canara Bank v. Cleena Industries Pvt Ltd"
+assert n.case_name("Omshri Devprocon Ltd V/s Devdip Arcade Pvt Ltd") == "Omshri Devprocon Ltd v. Devdip Arcade Pvt Ltd"
+w = {"id": "t", "cid": "24", "court": "Court II · Principal Bench", "alert_at": 1, "my_item": 1.0, "date": "2026-12-16",
+     "active": True, "my_status": "Yet to be taken", "checked_at": noon + 8 * 3600, "created": noon,
+     "case_title": "Dalhousie Holdings Ltd v. DCM Shriram Ltd", "case_no": "Company Appeal(AT) No. 383/ND/2024"}
+W.watches = [w]
+W.evaluate(today)
+assert toasts[-1].startswith("Dalhousie Holdings Ltd v. DCM Shriram Ltd wasn't reached") and "383" not in toasts[-1], toasts[-1]
+
+print("NCLT tracking tests: all passed")

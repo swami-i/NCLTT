@@ -1,0 +1,217 @@
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8"/>
+<link rel="shortcut icon" href="favicon.ico" type="image/vnd.microsoft.icon" />
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-control" content="private,no-cache,no-store,pre-check=0,post-check=0,must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<link rel="stylesheet" type="text/css" href="css/bootstrap.min.css">
+<link rel="stylesheet" type="text/css" href="css/nclt.css">
+<link rel="stylesheet" type="text/css" href="css/font-awesome.min.css">
+<script type="text/javascript" src="js/jquery-1.11.3.min.js"></script>
+<script type="text/javascript" src="js/easyResponsiveTabs.js"></script>
+<script type="text/javascript" src="js/bootstrap.min.js"></script>
+<script type="text/javascript" src="js/jquery.bootstrap.newsbox.min.js"></script>
+<script type="text/javascript" src="js/input_mask/jquery.inputmask.js"></script>
+</head>
+
+<script type="text/javascript">
+$(document).ready(function() {
+	var date= new Date();
+	
+	var twoDigitMonth = (!(date.getMonth().length+1) == 1)? (date.getMonth()+1) : '0' + (date.getMonth()+1);
+	
+	var currentDate = date.getDate() + "/" + twoDigitMonth+ "/" + date.getFullYear();
+	var weekday = new Array(7);
+	weekday[0] =  "Sunday";
+	weekday[1] = "Monday";
+	weekday[2] = "Tuesday";
+	weekday[3] = "Wednesday";
+	weekday[4] = "Thursday";
+	weekday[5] = "Friday";
+	weekday[6] = "Saturday";
+
+	var n = weekday[date.getDay()];
+	//alert("dddd--"+n);
+	$('#presentDate').html(currentDate);
+	$('#presentDay').html(n);
+	//alert("date---"+$('#presentDate').val());
+	
+	 /* setTimeout(function() {
+		  location.reload();
+		  //f1();
+		  $('#home').submit();
+		}, 10000);  */
+	
+});
+function submitdBWeb(){
+	$('#home').submit();
+}
+
+</script>
+<body>
+<div class="container-fluid" > 
+	<div class="row">
+		
+<head>
+<meta charset="utf-8">
+<link rel="shortcut icon" href="favicon.ico" type="image/vnd.microsoft.icon" />
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-control" content="private,no-cache,no-store,pre-check=0,post-check=0,must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<link rel="stylesheet" type="text/css" href="css/bootstrap.min.css">
+<link rel="stylesheet" type="text/css" href="css/nclt.css">
+<link rel="stylesheet" type="text/css" href="css/font-awesome.min.css">
+<link rel="stylesheet" type="text/css" href="css/jquery.datepicker.css">
+<link rel="stylesheet" type="text/css" href="css/jquery-ui.css">
+<script type="text/javascript" src="js/jquery-1.11.3.min.js"></script>
+<script type="text/javascript" src="js/easyResponsiveTabs.js"></script>
+<script type="text/javascript" src="js/bootstrap.min.js"></script>
+<script type="text/javascript" src="js/jquery.inputmask.js"></script>
+<script type="text/javascript" src="js/jquery-1.10.2.js"></script>
+<script type="text/javascript" src="js/jquery-ui.js"></script>
+<link href = "https://code.jquery.com/ui/1.10.4/themes/ui-lightness/jquery-ui.css"  rel = "stylesheet">
+<script src = "https://code.jquery.com/jquery-1.10.2.js"></script>
+<script src = "https://code.jquery.com/ui/1.10.4/jquery-ui.js"></script>
+
+
+<script type="text/javascript">
+$(document).ready(function() {
+	var date= new Date();
+	
+	var twoDigitMonth = (!(date.getMonth().length+1) == 1)? (date.getMonth()+1) : '0' + (date.getMonth()+1);
+	
+	var currentDate = date.getDate() + "/" + twoDigitMonth+ "/" + date.getFullYear();
+	var weekday = new Array(7);
+	weekday[0] =  "Sunday";
+	weekday[1] = "Monday";
+	weekday[2] = "Tuesday";
+	weekday[3] = "Wednesday";
+	weekday[4] = "Thursday";
+	weekday[5] = "Friday";
+	weekday[6] = "Saturday";
+
+	var n = weekday[date.getDay()];
+	//alert("dddd--"+n);
+	$('#presentDate').html(currentDate);
+	$('#presentDay').html(n); 
+	
+	
+});
+
+</script>
+
+<script type="text/javascript">
+
+var intervalID = window.setInterval(myCallback, 6000);
+
+function myCallback() {
+	 $('.flip-card').toggleClass('flipped');
+	 //location.reload(true);
+} 
+</script>
+<header>
+			<div class="topheader">&nbsp;</div>
+			<div class="midheader">
+				<div class="container-fluid">
+					<div class="row">
+						<div class="col-xs-12 col-sm-12 col-md-12 logo-sec text-center">
+							<!-- <a href=""> -->
+							<div class="col-xs-12 col-sm-2 pdleft tcenter">
+								<img src="images/logonclt.png" alt="NCLT Logo" />
+							 </div>
+							 <div class="col-xs-12 col-sm-8">
+							 	<span class="text-center">National Company Law Tribunal At <span>Chennai</span></span>
+							 </div>
+							<!-- </a> -->
+							
+							<div class="col-xs-12 col-sm-3 col-md-3  text-right  datestamp datestamplg pdleft">
+						<time><div class="pull-right day-div" id="presentDay"></div><span class="comma-color">&#44;</span><div id="presentDate" class="pull-right"></div></time>
+					</div>
+							
+							
+						</div>
+                        <!-- <div class="col-xs-12 col-sm-6 col-md-6 text-right txt-center">
+                           <img src="images/digital-india.png" alt="digital-india" />
+                        </div> -->
+					</div>
+					 
+				</div>
+			</div>
+		</header>
+	</head>
+	
+	   <div class="clearfix"> </div>
+	   <form action="/dBWeb" id="home" method="get">
+		<section class="mid-contant mid-contant-wrap-hgt">
+		   	<div class="container-fluid">
+				<div class="row">
+					<div class="mid-contant-wrap ">
+						<div class="tabledataarea">
+							<div class="col-xs-12 col-sm-3 col-md-3 text-left ">
+								<select class="form-control" id="locationCode" name="locationCode" onchange="submitdBWeb()"> 
+									<option value="1">New Delhi</option> 
+									<option value="2">Amaravati</option> 
+									<option value="3">Allahabad</option> 
+									<option value="4">Ahmedabad</option> 
+									<option value="5" selected="selected">Chennai</option> 
+									<option value="6">Mumbai</option> 
+									<option value="7">Chandigarh</option> 
+									<option value="8">Bengaluru</option> 
+									<option value="9">Jaipur</option> 
+									<option value="10">Hyderabad</option> 
+									<option value="13">Cuttack</option> 
+									<option value="14">Guwahati</option> 
+									<option value="15">Kochi</option> 
+									<option value="16">Kolkata</option> 
+									<option value="17">Indore</option>
+								</select>
+										
+									</div>
+									<div class="col-xs-12 col-sm-12 col-md-12 text-left shortdescription shortdescriptionlg">In
+										Session
+										</div>
+										<!-- <div class="col-xs-12 col-sm-6 col-md-6 text-right datestamp datestamplg pdleft">
+										
+										<time>
+											<div class="pull-right day-div" id="presentDay"></div>
+											<span class="comma-color">&#44;</span>
+											<div id="presentDate" class="pull-right"></div>
+										</time>
+									</div> -->
+									<div class="col-xs-12 col-sm-12 col-md-12 ">
+										<div class="table-responsive">
+											<table
+												class="table table-responsive login-table customtalbedata showAllCourtCases"
+												border="0">
+												<thead>
+													<tr>
+														<th>Court No</th>
+														<th>Item</th>
+														<th>Case</th>
+														<th>Cause Title</th>
+													</tr>
+												</thead>
+												<tbody>
+												
+												</tbody>
+											</table>
+										</div>
+										
+								
+								
+									</div>
+								</div>
+							</div>
+						</div>
+			</div>	
+		</section>
+		</form>
+		<div class="clearfix"> </div>
+		<!-- <%@include file="/WEB-INF/views/footer.jsp"%> -->
+	</div>
+</div>	
+</body>
+</html>
