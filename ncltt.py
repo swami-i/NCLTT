@@ -31,7 +31,7 @@ try:
 except ImportError:  # not on Windows
     winsound = None
 
-VERSION = "1.15"
+VERSION = "1.16"
 FROZEN = getattr(sys, "frozen", False)
 STARTED = time.time()  # the window shows its loading screen only just after the app starts
 # A dev build (NCLTT-dev.exe, or run from source) gets its own name, data, port and notification identity,
@@ -341,6 +341,53 @@ ROW_RE = re.compile(r"<tr[^>]*>(.*?)</tr>", re.S | re.I)
 TD_RE = re.compile(r"<td[^>]*>(.*?)</td>", re.S | re.I)
 
 
+COURT_CASES_URL = "https://nclat.nic.in/display-board/user-display-board/get-court-cases/{cid}"
+LIST_SITTING = 45 * 60  # a matter finished on the court's own list this recently = still sitting (one hearing can run long)
+
+
+def is_supp(label):
+    """'08s', '04S-07S': an item of the supplementary list, numbered apart from the main list's 08."""
+    return bool(re.search(r"\d\s*s\b", str(label or ""), re.I))
+
+
+def parse_court_cases(text):
+    """Rows of a court's own feed (what its details page shows), with 'at': when the row last changed."""
+    d = json.loads(text)["data"]
+    rows = []
+    for r in (d.get("cases") or []) if isinstance(d, dict) else d:
+        v = item_value(r.get("item_number"))
+        if v is None:
+            continue
+        try:
+            at = datetime.strptime(str(r.get("updated_at"))[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
+        except ValueError:
+            at = None
+        rows.append({"item": str(r["item_number"]).strip(), "value": v, "case": str(r.get("case_number") or ""),
+                     "title": r.get("case_title") or "", "status": r.get("status") or "", "at": at})
+    return rows
+
+
+def court_list(cid):
+    """A court's own list: its JSON feed (has times), else the details page."""
+    try:
+        rows = parse_court_cases(http_get(COURT_CASES_URL.format(cid=cid)))
+        if rows:
+            return rows
+    except Exception as e:
+        log(f"court feed {cid} failed, reading its page instead: {e!r}")
+    return parse_details(http_get(DETAILS_URL.format(cid=cid)))
+
+
+def list_heard_secs(rows, r):
+    """How long a matter the list marks done was before the bench: since the matter finished before it.
+    For courts that never show their item on the board (Chennai), this is the only evidence it was heard."""
+    if not r or not r.get("at") or is_pending(r["status"]):
+        return 0
+    prev = max((x["at"] for x in rows if x is not r and x.get("at") and x["at"] <= r["at"] and not is_pending(x["status"])),
+               default=None)
+    return r["at"] - prev if prev is not None else 0
+
+
 def parse_details(page):
     """Rows of the court's consolidated list: [{item, value, case, title, status}]."""
     rows = []
@@ -387,6 +434,8 @@ def find_item_status(rows, my_item):
     """Status of the row whose item range contains my_item (e.g. 42 in '42-43')."""
     best = None
     for r in rows:
+        if is_supp(r["item"]):
+            continue
         nums = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", r["item"])]
         if not nums:
             continue
@@ -1219,9 +1268,14 @@ class Watcher:
         if t.get("mode") != c.get("mode"):
             t.update(mode=c.get("mode"), pos=None, pos_label=None, board_label=None)
         label, cur = c.get("current_label"), c.get("current")
+        if c["in_session"] and not c.get("via_list"):
+            t["board_at"] = time.time()
         if not c["in_session"] or cur is None or label == t["board_label"]:
             return
         t["board_label"] = label
+        if c.get("mode") is None and is_supp(label):
+            self.event(cid, "move", f"Now at supplementary item {label}")
+            return
         pos = t["pos"]
         if c.get("mode") == "board":  # NCLT, no usable cause list: series numbers (5 -> 101) aren't jumps
             t["pos"], t["pos_label"], t["odd"] = cur, label, None
@@ -1247,8 +1301,12 @@ class Watcher:
         t = self.tr(cid)
         t["list_at"] = time.time()
         t["urgent"] = False
-        f = list_frontier(rows)
+        f = list_frontier([r for r in rows if not is_supp(r["item"])])  # 08s isn't item 8
         t["list_frontier"] = f
+        done_at = [r for r in rows if r.get("at") and not is_pending(r["status"]) and r["status"]]
+        if done_at:  # an "In Session" row beats the last one finished
+            last = max(done_at, key=lambda r: (is_session(r["status"]), r["at"]))
+            t["last_done"] = {"label": last["item"], "at": last["at"], "now": is_session(last["status"])}
         t["list_counts"] = {
             "done": sum(1 for r in rows if not is_pending(r["status"])),
             "pending": sum(1 for r in rows if is_pending(r["status"])),
@@ -1276,6 +1334,8 @@ class Watcher:
                                     f"the court list shows the court is up to item {fmt_num(f)}")
             t["pos"], t["pos_label"] = f, fmt_num(f)
         t["unverified"] = False
+        if not t.get("board_at") and t["pos"] != f:  # never on the board today (Chennai): the list is all there is
+            t["pos"], t["pos_label"] = f, fmt_num(f)
         if f is not None and (t["pos"] is None or f > t["pos"]):
             if t["pos"] is not None:
                 self.event(cid, "list", f"Court list confirms the court is up to item {fmt_num(f)}")
@@ -1290,8 +1350,10 @@ class Watcher:
         now = time.time()
         watched = {w["cid"] for w in self.watches if w.get("active") and w.get("date") == today}
         due = []
+        now_dt = datetime.now(IST)
+        hours = _at(now_dt, COURT_START) <= now_dt <= _at(now_dt, COURT_END)
         for cid, c in self.courts.items():
-            if c.get("forum") or not (c.get("in_session") or cid in watched):
+            if c.get("forum") or not (c.get("in_session") or cid in watched or hours):  # Chennai never shows on the board
                 continue
             t = self.tr(cid)
             age = now - (t["list_at"] or 0)
@@ -1349,6 +1411,12 @@ class Watcher:
             late = set(self.nclt_wanted(today)) - set(codes)  # benches picked while this check ran: keep show_bench's reading
             board.update({k: v for k, v in self.courts.items() if v.get("forum") and v["code"] in late})
             for cid, c in board.items():
+                ld = (self.track.get(cid) or {}).get("last_done")
+                if not c.get("forum") and not c["in_session"] and ld and time.time() - ld["at"] < LIST_SITTING * (2 if ld.get("now") else 1) \
+                        and ld["at"] > (self.track[cid].get("board_at") or 0):
+                    c.update(in_session=True, via_list=ld)  # the board shows nothing (Chennai), but its own list is moving
+                    if ld.get("now"):  # the list names the matter in court: treat it like the board showing it
+                        c.update(current_label=ld["label"], current=item_value(ld["label"]))
                 self.on_board(cid, c)
             self.courts = board
             self.source = source
@@ -1362,7 +1430,7 @@ class Watcher:
         lists = {}
         for cid in due:  # network calls outside the lock
             try:
-                rows = parse_details(http_get(DETAILS_URL.format(cid=cid)))
+                rows = court_list(cid)
                 if rows:
                     lists[cid] = rows
             except Exception as e:
@@ -1397,7 +1465,7 @@ class Watcher:
         c["pos"] = t["pos"]
         p, how = court_pace(self.lists.get(cid), t.get("done_hist"))
         c["pace"], c["pace_how"] = (round(p, 1) if p else None), how
-        c["max_item"] = list_max(self.lists.get(cid))
+        c["max_item"] = self.list_top(cid)
         self.day_max[cid] = item_value(t["pos_label"]) if c.get("forum") else t["pos"]
 
     def notify_moves(self, before, today, started):
@@ -1466,6 +1534,8 @@ class Watcher:
             if rows and mine:
                 r = find_item_status(rows, mine)
                 status = r["status"] if r else None
+                if r and "completed" in status.lower():
+                    w["heard_secs"] = max(w.get("heard_secs", 0), list_heard_secs(rows, r))
                 ahead, skipped = list_counts(rows, pos, mp)
                 if (status, ahead, skipped) != (w.get("my_status"), w.get("ahead"), w.get("skipped")):
                     w["my_status"], w["ahead"], w["skipped"] = status, ahead, skipped
@@ -1771,7 +1841,7 @@ class Watcher:
             if cid in self.lists and time.time() - (t["list_at"] or 0) < LIST_EVERY:
                 return
         try:
-            rows = parse_details(http_get(DETAILS_URL.format(cid=cid)))
+            rows = court_list(cid)
         except Exception as e:
             log(f"court list {cid} failed: {e!r}")
             return
@@ -1780,7 +1850,7 @@ class Watcher:
                 self.on_list(cid, rows)
                 self.lists[cid] = rows
                 if cid in self.courts:
-                    self.courts[cid]["max_item"] = list_max(rows)
+                    self.courts[cid]["max_item"] = self.list_top(cid)
 
     def check_order(self, cid, alert_at, my_item):
         """Alert item must come no later than my item, in the court's running order (lock held).
@@ -1796,9 +1866,18 @@ class Watcher:
             raise ValueError("Your item comes before the alert item." if c.get("mode") == "list"
                              else "Your item number can't be before the alert item.")
 
+    def list_top(self, cid):
+        """Last item on a court's list today. NCLAT's own court list on the board fills in during the day
+        (Chennai's showed items up to 31 of 82), so the day's PDF cause list counts too."""
+        tops = [list_max(self.lists.get(cid))]
+        c = self.courts.get(cid) or {}
+        if c and not c.get("forum"):
+            tops.append(max((e["item"] for e in CauseLists.for_court(c) or [] if not e.get("supp")), default=None))
+        return max((x for x in tops if x is not None), default=None)
+
     def check_limit(self, cid, *items):
         """Refuse item numbers beyond the end of the court's list today (call with the lock held)."""
-        top = list_max(self.lists.get(cid))
+        top = self.list_top(cid)
         if top is None:
             return
         c = self.courts.get(cid) or {}
@@ -1822,7 +1901,7 @@ class Watcher:
             pos = t["pos"]
             pace, how = court_pace(rows, t.get("done_hist"))
             in_s = bool(c.get("in_session"))
-            top = list_max(rows)
+            top = self.list_top(cid)
 
             def one(item):
                 if item is None:

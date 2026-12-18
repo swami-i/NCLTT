@@ -458,16 +458,17 @@ function renderBoard(){
     <div class="bench"><div class="bench-label">${esc(b)}</div><div class="grid">
     ${list.map(c => {
       const live = c.in_session, last = reachedFor(c.cid), t = (S.track||{})[c.cid] || {};
-      const num = live ? c.current_label : (last != null ? fmt(last) : "—");
+      const vl = c.via_list;  // sitting by its own court list: the board shows nothing for it (Chennai)
+      const num = live ? (vl ? vl.label : c.current_label) : (last != null ? (t.pos_label || fmt(last)) : "—");  // "08s", not "8": supplementary items keep their s
       const odd = live && t.odd ? (t.odd.kind === "jump" ? "Out of turn" : "Recalled earlier matter") : "";
       const lc = t.list_counts;
-      const ctx = (t.pos != null || lc) ? `<span class="ctx">Court is up to <b>item ${esc(t.pos_label || fmt(t.pos))}</b>${c.mode === "list" ? ` · matter ${t.pos} on today's cause list` : ""}${lc ? ` · ${lc.pending} of ${lc.total} still to be taken` : ""}${c.pace ? `<br>~${c.pace} min per matter` : ""}${t.list_at ? `${c.pace ? " · " : "<br>"}list ${clock(t.list_at)}` : ""}</span>` : "";
+      const ctx = (t.pos != null || lc) ? `<span class="ctx">${live ? "Court is up to" : "Court got up to"} <b>item ${esc(t.pos_label || fmt(t.pos))}</b>${c.mode === "list" ? ` · matter ${t.pos} on today's cause list` : ""}${lc ? ` · ${lc.pending} of ${lc.total} still to be taken` : ""}${c.pace ? `<br>~${c.pace} min per matter` : ""}${t.list_at ? `${c.pace ? " · " : "<br>"}list ${clock(t.list_at)}` : ""}</span>` : "";
       return `<button class="court ${selected===c.cid?"sel":""}" data-cid="${c.cid}">
         ${watched.has(c.cid) ? '<span class="watching">🔔 Watching</span>' : ""}
         <span class="name">${esc(c.name)}</span>
-        <span class="status ${live?"live":"off"}">${live ? "In session" : "Not in session"}</span>
+        <span class="status ${live?"live":"off"}">${live ? (vl ? "In session · court list" : "In session") : "Not in session"}</span>
         <span class="num ${live?"":"off"}">${esc(num)}</span>
-        <span class="numlab">${live ? "On the board now" : (last!=null ? "Court is up to" : "No item yet")}</span>
+        <span class="numlab">${live ? (vl ? (vl.now ? "On its court list now" : `Last finished, ${clock(vl.at)}`) : "On the board now") : (last!=null ? "Last item called" : "No item yet")}</span>
         ${odd ? `<span class="tag">${odd}</span>` : ""}
         ${live && c.title ? `<span class="case" title="${esc(c.title)}">${esc(c.title)}</span>` : ""}
         ${ctx}

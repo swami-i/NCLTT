@@ -130,6 +130,51 @@ for secs, ended in ((0, "not_reached"), (20, "done")):
     assert bool(w.get("marked_done")) == (secs == 0), w
     assert any(x.startswith("Item 1 wasn't reached") for x in toasts[before:]) == (secs == 0), toasts[before:]
 
+# NCLAT Chennai: the board's own court list had only reached item 40 (it fills in during the day); the PDF
+# cause list has 82 (+ a supplementary list numbered 01s..). The limit must come from the longer one.
+W.courts["T27"] = {"cid": "T27", "name": "Court I", "bench": "Chennai Bench"}
+W.lists["T27"] = [{"item": str(i), "value": float(i), "status": "Yet to be Taken"} for i in range(21, 41)]
+saved = n.CauseLists.nclat
+n.CauseLists.nclat = {"Chennai Bench|Court I": [{"item": i, "refs": [], "supp": False} for i in range(1, 83)]
+                      + [{"item": i, "refs": [], "supp": True} for i in range(1, 27)]}
+with W.lock:
+    assert W.list_top("T27") == 82
+    W.check_limit("T27", 36, 70)
+    try:
+        W.check_limit("T27", 90); raise AssertionError("item 90 should be refused")
+    except ValueError as e:
+        assert "up to item 82" in str(e), e
+n.CauseLists.nclat = {}
+with W.lock:
+    assert W.list_top("T27") == 40  # no PDF list: the board's list is all there is
+n.CauseLists.nclat = saved
+del W.courts["T27"], W.lists["T27"]
+
+# NCLAT Chennai (18 Dec): the main board showed Chennai "Not In Session" all morning, but its own feed had
+# matters being finished (01s-17s, with times). The court is sitting; supplementary 17s must not move main-list
+# reminders; a matter finished 17 s after the one before was heard.
+rows = n.parse_court_cases(open(os.path.join(HERE, "fixtures", "nclat_chennai_cases.json"), encoding="utf-8").read())
+assert len(rows) == 47 and all(r["at"] for r in rows)
+assert n.is_supp("17s") and n.is_supp("04s-07s") and n.is_supp("01S") and not n.is_supp("17") and not n.is_supp("32-33")
+with W.lock:
+    W.track.pop("T27", None)
+    W.tr("T27").update(pos=3.0, pos_label="3")  # left over from before supplementary items were kept apart
+    W.on_list("T27", rows)
+    t = W.tr("T27")
+    assert t["last_done"]["label"] == "17s", t["last_done"]
+    assert not t["last_done"]["now"]
+    rows2 = [dict(r) for r in rows]
+    next(r for r in rows2 if r["item"] == "18s")["status"] = "In Session"  # a list that names the matter in court
+    W.on_list("T27", rows2)
+    assert W.tr("T27")["last_done"]["label"] == "18s" and W.tr("T27")["last_done"]["now"]
+    W.track.pop("T27", None); W.tr("T27").update(pos=3.0, pos_label="3")
+    W.on_list("T27", rows)
+    assert t["pos"] is None, t["pos"]  # main list not started; 15 and 16 are out of turn
+    assert n.find_item_status(rows, 26)["item"] == "26" and n.find_item_status(rows, 8)["item"] == "08-09"
+    r16 = next(r for r in rows if r["item"] == "16" and not n.is_pending(r["status"]))
+    assert 60 <= n.list_heard_secs(rows, r16) <= 70  # 15 done at 10:38:21, 16 at 10:39:25
+    W.track.pop("T27", None)
+
 # Update check: offer only a newer, complete release, and pop up about it once.
 import io, json, urllib.request  # noqa: E401,E402
 real_urlopen, n.UPDATE_API = urllib.request.urlopen, "http://fake/releases/latest"

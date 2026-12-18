@@ -2,6 +2,13 @@
 
 The app shows the newest section's notes when it offers an update. Keep each entry short and in plain words.
 
+## v1.16
+- Chennai Bench: shown as sitting when its own court list shows matters being finished, even when the main NCLAT board shows nothing; the card shows the last matter finished and when.
+- Any NCLAT court: if the main board is blank but the court's own list marks a matter "In Session", that's used as the current item.
+- Chennai Court I: item numbers up to the end of the day's PDF cause list are accepted (the board's list fills in during the day).
+- Supplementary items (01s, 17s…) no longer count as main-list items, so they can't set off a reminder for item 17.
+- A court that isn't sitting now shows "Last item called" instead of "Court is up to".
+
 ## v1.15
 - A loading screen when the app starts, while it gets the day's boards and cause lists ready.
 
