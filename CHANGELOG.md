@@ -2,6 +2,9 @@
 
 The app shows the newest section's notes when it offers an update. Keep each entry short and in plain words.
 
+## v1.17
+- No more empty "can't reach this page" windows: the app closes its own window when it stops, clears any left over when it starts, and reopens its window after an update.
+
 ## v1.16
 - Chennai Bench: shown as sitting when its own court list shows matters being finished, even when the main NCLAT board shows nothing; the card shows the last matter finished and when.
 - Any NCLAT court: if the main board is blank but the court's own list marks a matter "In Session", that's used as the current item.

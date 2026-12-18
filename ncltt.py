@@ -31,7 +31,7 @@ try:
 except ImportError:  # not on Windows
     winsound = None
 
-VERSION = "1.16"
+VERSION = "1.17"
 FROZEN = getattr(sys, "frozen", False)
 STARTED = time.time()  # the window shows its loading screen only just after the app starts
 # A dev build (NCLTT-dev.exe, or run from source) gets its own name, data, port and notification identity,
@@ -2195,9 +2195,30 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "Something went wrong inside the app. Please try again."}, 500)
 
 
+CLOSE_WINDOWS_PS = r"""
+$p = '--user-data-dir="?' + [regex]::Escape($env:NCLTT_PROFILE) + '("|\s|$)'
+Get-CimInstance Win32_Process -Filter "Name='msedge.exe' or Name='chrome.exe'" |
+  Where-Object { $_.CommandLine -match $p } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+"""
+
+
+def close_windows():
+    """Close this app's own windows (its private browser profile; the user's own Edge is untouched).
+    Left open once the app has stopped, they only show "can't reach this page"."""
+    if os.name != "nt":
+        return
+    try:
+        subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", CLOSE_WINDOWS_PS],
+                       env=dict(os.environ, NCLTT_PROFILE=os.path.join(DATA_DIR, "window")), timeout=20,
+                       creationflags=CREATE_NO_WINDOW, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception as e:
+        log(f"closing windows failed: {e!r}")
+
+
 def shutdown():
     time.sleep(0.3)
     log("quitting")
+    close_windows()
     Sounder.stop()
     W.stop.set()
     W.wake.set()
@@ -2330,7 +2351,9 @@ class Updater:
         show_toast(f"{APP_NAME} updated to {info['version']}", "Restarting now. Your reminders are kept.", quiet=True)
         # Start the new .exe once this one has let go of its port. The reset flag makes it a fresh app,
         # not a child of this one (which would look for this copy's temp folder, gone by then).
-        subprocess.Popen(f'cmd /c ping 127.0.0.1 -n 4 >nul & start "" "{exe}" --no-window',
+        # Its window comes back only if one was open (shutdown closes it).
+        flag = "" if time.time() - W.last_ui < 90 else " --no-window"
+        subprocess.Popen(f'cmd /c ping 127.0.0.1 -n 4 >nul & start "" "{exe}"{flag}',
                          env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1"),
                          creationflags=CREATE_NO_WINDOW | 0x00000008,  # DETACHED_PROCESS
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
@@ -2498,6 +2521,7 @@ def main(open_ui=True):
     threading.Thread(target=Updater.loop, daemon=True).start()
     Tray.start()
     log(f"v{VERSION} started on http://127.0.0.1:{PORT} (data: {DATA_DIR})")
+    close_windows()  # dead ones from a crash or power cut, before opening a fresh one
     if open_ui:
         threading.Timer(0.4, open_window, args=(PORT,)).start()
     try:
