@@ -8,6 +8,8 @@ Run with:  pythonw NCLTT.pyw   (or: python ncltt.py)
 Packaged as a single Windows .exe with build_exe.bat (no Python needed to run it).
 """
 
+import concurrent.futures
+import hashlib
 import html
 import json
 import math
@@ -31,7 +33,7 @@ try:
 except ImportError:  # not on Windows
     winsound = None
 
-VERSION = "1.18"
+VERSION = "1.19"
 FROZEN = getattr(sys, "frozen", False)
 STARTED = time.time()  # the window shows its loading screen only just after the app starts
 # A dev build (NCLTT-dev.exe, or run from source) gets its own name, data, port and notification identity,
@@ -686,6 +688,7 @@ def court_no(text):
 class CauseLists:
     """Today's cause lists, fetched in the background and cached on disk per day."""
     lock = threading.Lock()
+    save_lock = threading.Lock()
     day = None
     nclat = {}  # "bench|court" -> [entries], sorted by item
     fetched = 0.0
@@ -695,7 +698,9 @@ class CauseLists:
         """Parse result for one PDF, cached as JSON so each PDF is downloaded once."""
         folder = os.path.join(CL_DIR, day)
         os.makedirs(folder, exist_ok=True)
-        path = os.path.join(folder, re.sub(r"[^\w.-]", "_", url.split("/")[-1]) + ".v3.json")  # bump when parsing changes
+        # NCLAT and NCLT Bengaluru both publish "18.12.2026.pdf": the URL hash keeps their caches apart
+        tag = hashlib.sha1(url.encode()).hexdigest()[:8]
+        path = os.path.join(folder, re.sub(r"[^\w.-]", "_", url.split("/")[-1]) + f".{tag}.v3.json")  # bump when parsing changes
         cached = load_json(path, None)
         if cached is not None:
             return cached
@@ -827,7 +832,8 @@ class CauseLists:
             cls.nclt[code] = {"day": day, "fetched": time.time(), "courts": sorted(seen),
                               "lists": {k: v for k, v in lists.items() if list_ok(v) and (day, code, k) not in cls.misread}}
             log(f"NCLT {name} cause lists: " + (", ".join(f"Court {k} ({len(v)})" for k, v in lists.items()) or "none"))
-            save_json(NCLT_LISTS_FILE, {k: v for k, v in dict(cls.nclt).items() if v.get("day") == day and v.get("lists") is not None})
+            with cls.save_lock:  # benches are read in parallel; one writer at a time for the shared file
+                save_json(NCLT_LISTS_FILE, {k: v for k, v in dict(cls.nclt).items() if v.get("day") == day and v.get("lists") is not None})
             if cls.on_update:
                 cls.on_update()  # re-check now so the courts and their order show without waiting
         except Exception as e:
@@ -1345,7 +1351,8 @@ class Watcher:
                                     f"the court list shows the court is up to item {fmt_num(f)}")
             t["pos"], t["pos_label"] = f, fmt_num(f)
         t["unverified"] = False
-        if not t.get("board_at") and t["pos"] != f:  # never on the board today (Chennai): the list is all there is
+        # never on the board today (Chennai): the list is all there is; a supplementary pos (08s) isn't main-list progress
+        if (not t.get("board_at") or is_supp(t["pos_label"])) and t["pos"] != f:
             t["pos"], t["pos_label"] = f, fmt_num(f)
         if f is not None and (t["pos"] is None or f > t["pos"]):
             if t["pos"] is not None:
@@ -1657,17 +1664,18 @@ class Watcher:
         board shows now, remembered for the day, so a bench nobody is watching still knows which courts were seen."""
         now = datetime.now(IST)
         hours = _at(now, COURT_START) - timedelta(minutes=30) <= now <= _at(now, COURT_END) + timedelta(minutes=30)
-        for code in NCLT_BENCHES:
+
+        def bench(code):
             if self.stop.is_set():
                 return
             CauseLists.refresh_nclt(code, today)  # no-op if read in the last 30 min
             if not hours:
-                continue
+                return
             try:
                 sitting = parse_nclt_board(http_get(NCLT_BOARD_URL.format(code=code)))
             except Exception as e:
                 log(f"NCLT {NCLT_BENCHES[code][0]} board sweep failed: {e!r}")
-                continue
+                return
             with self.lock:
                 if today != self.day:
                     return
@@ -1675,6 +1683,10 @@ class Watcher:
                     if b.get("label"):
                         self.tr(f"nclt{code}-{no}")["board_at"] = time.time()
                         self.track_dirty = True
+
+        # All benches at once: the first check of the day is done while the loading screen shows, not minutes later.
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+            list(pool.map(bench, NCLT_BENCHES))
         with self.lock:
             self.save_track()
 

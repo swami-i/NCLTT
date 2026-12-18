@@ -5,6 +5,7 @@
 <title>NCLTT</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314213d'/%3E%3Cpath d='M32 13v38M18 23h28M18 23l-7 14h14zM46 23l-7 14h14zM22 51h20' stroke='%23d4af6a' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>document.documentElement.dataset.theme = localStorage.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");</script>
 <style>
   :root{
     --ink:#14213d; --ink-2:#22325a; --paper:#f6f3ec; --card:#ffffff; --line:#e6e0d3;
@@ -12,7 +13,7 @@
     --live:#1d8a5a; --live-soft:#e2f4ea; --idle:#9aa0ab; --warn:#c2410c; --warn-soft:#fdeee4;
     --serif:"Cambria","Georgia","Times New Roman",serif;
     --sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
-    --radius:16px;
+    --radius:16px; --note:#eef2f8;
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
@@ -38,7 +39,7 @@
   .hbtn.quit:hover{background:#7f1d1d;border-color:#7f1d1d}
 
   .banner-err{background:var(--warn-soft);color:var(--warn);border-bottom:1px solid #f6d3bd;padding:10px 32px;font-size:14px;display:none}
-  .banner-upd{background:#eef2f8;color:var(--ink);border-bottom:1px solid #d5deeb;padding:10px 32px;font-size:14px;display:none}
+  .banner-upd{background:var(--note);color:var(--ink);border-bottom:1px solid #d5deeb;padding:10px 32px;font-size:14px;display:none}
   .banner-upd button{margin-left:10px;padding:4px 12px;border-radius:6px;border:0;background:var(--ink);color:#fff;font:inherit;font-size:13px;cursor:pointer}
   .banner-upd details{margin-top:6px}
   .banner-upd pre{white-space:pre-wrap;font:inherit;font-size:13px;margin:6px 0 0;max-height:160px;overflow:auto}
@@ -242,7 +243,7 @@
   }
 
   /* ---------- loading screen (only just after the app starts) ---------- */
-  #splash{position:fixed;inset:0;z-index:100;background:radial-gradient(ellipse at 50% 38%,#1f2f55 0%,var(--ink) 62%);color:#fff;
+  #splash{position:fixed;inset:0;z-index:100;background:var(--ink);color:#fff;
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;transition:opacity .5s ease}
   #splash.out{opacity:0;pointer-events:none}
   #splash .s-seal{width:68px;height:68px;border-radius:18px;background:var(--ink-2);display:grid;place-items:center;border:1px solid rgba(212,175,106,.45);margin-bottom:22px}
@@ -256,6 +257,38 @@
   #splash .s-foot{position:absolute;bottom:22px;font-size:11.5px;color:#7f89a3;letter-spacing:.4px}
   @keyframes spin{to{transform:rotate(360deg)}}
   @media (prefers-reduced-motion:reduce){#splash .s-ring{animation-duration:3s}}
+
+  /* ---------- dark theme: --ink becomes the light text colour, so things filled with it get dark text ---------- */
+  :root[data-theme=dark]{color-scheme:dark;
+    --ink:#e6e9f0; --ink-2:#c2c9d8; --paper:#0e1522; --card:#172033; --line:#2a3550; --note:#1a2540;
+    --muted:#8f98ab; --brass:#d4af6a; --brass-soft:#2d2616;
+    --live:#4ade80; --live-soft:#12301f; --idle:#6b7386; --warn:#fb923c; --warn-soft:#3a2213}
+  [data-theme=dark] header{background:#0a101c;border-bottom:1px solid var(--line)}
+  [data-theme=dark] .seal,[data-theme=dark] #splash .s-seal{background:#1b2742}
+  [data-theme=dark] #splash{background:#14213d}
+  [data-theme=dark] :is(.tl-tab.on,.banner-upd button,.badge,.cta,.btn-save,.toast){color:var(--paper)}
+  [data-theme=dark] .alarm-card .cta{color:#fff}
+  [data-theme=dark] :is(.tl-tab,.casefind button,.chip,.watch,.btn-cancel,.sheet-card,.alarm-card){background:var(--card)}
+  [data-theme=dark] #caseHint .pick{background:var(--card)}
+  [data-theme=dark] .tl-tab.on{background:var(--ink)}
+  [data-theme=dark] :is(.casefind button:hover,.chip:hover,.btn-cancel:hover,.stepper button:hover,.x:hover){background:#22304a}
+  [data-theme=dark] :is(select,input[type=number],input[type=text],input[type=time],.stepper,.eta,select:focus,input:focus){background:#111a2b}
+  [data-theme=dark] .stepper input{background:transparent}
+  [data-theme=dark] input[type=time]{border:1.5px solid var(--line);border-radius:10px}
+  [data-theme=dark] :is(.status.off,.pill){background:#222c40}
+  [data-theme=dark] .court .num.off{color:#4a5368}
+  [data-theme=dark] .court:hover{border-color:#3a4a6a;box-shadow:0 10px 28px rgba(0,0,0,.35)}
+  [data-theme=dark] :is(.badge.ghost,.bar){background:#263149}
+  [data-theme=dark] .ev{border-bottom-color:var(--line)}
+  [data-theme=dark] :is(.ev.jump span,.ev.back span){color:#f0a35e}
+  [data-theme=dark] :is(.court .watching,.summary){color:var(--brass)}
+  [data-theme=dark] .watch.hot{background:#2b2312;border-color:#8a6a2e}
+  [data-theme=dark] .eta.mine{border-color:#5a4a2a}
+  [data-theme=dark] .eta.late{border-color:#6a3a1e}
+  [data-theme=dark] :is(.banner-upd,.banner-err){border-bottom-color:var(--line)}
+  [data-theme=dark] .cta:disabled{background:#3a4356}
+  [data-theme=dark] .bell.now{background:#4a1f1f}
+  [data-theme=dark] .skeleton{background:linear-gradient(90deg,#1a2438 0%,#222e46 50%,#1a2438 100%);background-size:200% 100%}
 </style>
 </head>
 <body>
@@ -283,6 +316,7 @@
   <button class="hbtn" id="checkNow" title="Check the board right now">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Check now</button>
   <button class="hbtn" id="timingsBtn" title="Court hours and lunch break used for time estimates">🕒 Court timings</button>
+  <button class="hbtn" id="themeBtn" title="Switch between light and dark">🌙 Dark</button>
   <button class="hbtn" id="testBtn" title="Play a sample alert so you know what it looks and sounds like">🔔 Test alert</button>
   <button class="hbtn quit" id="quitBtn" title="Stop watching and close the app">Quit</button>
 </header>
@@ -517,7 +551,7 @@ function followupNote(w){
   else if (r && /^dispos/i.test(r.status)) s += ` Case status shows it as <b>disposed</b>.`;
   else if (!f.done) s += ` Checking case status for the next date${f.checked ? ` (last checked ${clock(f.checked)}, not updated yet)` : "…"}`;
   else s += ` No new date found. <a href="${site}" target="_blank" rel="noopener">Check case status</a>.`;
-  return `<div class="late-note" style="background:#eef2f8;color:var(--ink)">${s}</div>`;
+  return `<div class="late-note" style="background:var(--note);color:var(--ink)">${s}</div>`;
 }
 function lateNote(item){
   return `<div class="late-note">⚠ At the current pace, item ${fmt(item)} would come up after the court usually rises (${endText()}). It may not be reached today. Rough estimate only.</div>`;
@@ -690,8 +724,20 @@ function renderTimeline(){
 $("#tlTabs").addEventListener("click", e => { const b = e.target.closest("[data-tl]"); if (b){ tlCid = b.dataset.tl; renderTimeline(); } });
 
 function render(){
-  renderStatus(); renderBoard(); renderSelect(); renderWatches(); renderTimeline(); renderAlarm(); updateForm();
+  renderStatus(); renderBoard(); renderSelect(); renderWatches(); renderTimeline(); renderAlarm(); updateForm(); fitBoard();
 }
+// One screen, no scrollbar: shrink the court cards just enough for the board and timeline to fit.
+function fitBoard(){
+  const sec = $("main > section"), board = $("#board");
+  board.style.zoom = 1;
+  if (!matchMedia("(min-width:1001px)").matches) return;  // narrow window: the page scrolls as usual
+  const fits = () => sec.scrollHeight <= sec.clientHeight;
+  if (fits()) return;
+  let lo = .6, hi = 1;  // smaller cards can wrap into more columns, so search for the largest size that fits
+  for (let i = 0; i < 7; i++){ const z = (lo + hi) / 2; board.style.zoom = z; if (fits()) lo = z; else hi = z; }
+  board.style.zoom = lo;
+}
+addEventListener("resize", fitBoard);
 
 async function refresh(){
   try {
@@ -871,11 +917,17 @@ $("#tReset").addEventListener("click", () => saveTimings({reset: true}));
 $("#timings").addEventListener("click", e => { if (e.target.id === "timings") closeTimings(); });
 $("#timings").addEventListener("keydown", e => { if (e.key === "Escape") closeTimings(); if (e.key === "Enter") $("#tSave").click(); });
 $("#testBtn").addEventListener("click", async () => { await api("/api/test", {}); refresh(); });
+const themeLabel = () => $("#themeBtn").textContent = document.documentElement.dataset.theme === "dark" ? "☀️ Light" : "🌙 Dark";
+themeLabel();
+$("#themeBtn").addEventListener("click", () => {
+  document.documentElement.dataset.theme = localStorage.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  themeLabel();
+});
 $("#quitBtn").addEventListener("click", async () => {
   const active = S && S.watches.some(w=>w.active);
   if (!confirm(active ? "Quit? Your reminders will stop until you open the app again." : "Quit " + ((S && S.app) || "NCLTT") + "?")) return;
   await api("/api/quit", {}).catch(()=>{});
-  document.body.innerHTML = '<div style="display:grid;place-items:center;height:100vh;font-family:Cambria,Georgia,serif;color:#14213d;font-size:22px">Stopped. You can close this window.</div>';
+  document.body.innerHTML = '<div style="display:grid;place-items:center;height:100vh;font-family:Cambria,Georgia,serif;color:var(--ink);font-size:22px">Stopped. You can close this window.</div>';
   setTimeout(() => window.close(), 800);
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && S && S.alarms.length) $("#ackBtn").click(); });

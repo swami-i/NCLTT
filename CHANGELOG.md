@@ -2,6 +2,14 @@
 
 The app shows the newest section's notes when it offers an update. Keep each entry short and in plain words.
 
+## v1.19
+- Dark mode: a 🌙 Dark / ☀️ Light button in the header. It starts in your Windows setting and remembers your choice.
+- Everything fits on one screen: the court cards shrink a little when needed, so there's no scrollbar beside the board.
+- NCLT benches are all checked at once when the app opens, so the day's cause lists are ready in about half a minute instead of about three.
+- Fixed: NCLAT and NCLT Bengaluru cause lists that share a file name no longer overwrite each other.
+- Fixed: a court that had shown a supplementary item (e.g. 08s) no longer stays stuck at that number.
+- The loading screen has a plain background.
+
 ## v1.18
 - NCLT: a court on today's cause list that its bench's live board isn't showing now says "Not on live board · Can't track" with the number of matters listed, and tells you to check in court or on nclt.gov.in (many NCLT boards show nothing). Reminders on such courts carry the same warning.
 - All NCLT benches are checked when the app opens and every 5 minutes, and the day's results are kept on disk, so any bench shows its courts at once, even after a restart.

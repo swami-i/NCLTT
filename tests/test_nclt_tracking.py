@@ -170,6 +170,9 @@ with W.lock:
     W.track.pop("T27", None); W.tr("T27").update(pos=3.0, pos_label="3")
     W.on_list("T27", rows)
     assert t["pos"] is None, t["pos"]  # main list not started; 15 and 16 are out of turn
+    W.track.pop("T27", None); W.tr("T27").update(pos=8.0, pos_label="08s", board_at=1.0)  # seen on the board, old 08s
+    W.on_list("T27", rows)
+    assert W.tr("T27")["pos"] is None and W.tr("T27")["pos_label"] is None, W.tr("T27")["pos_label"]
     assert n.find_item_status(rows, 26)["item"] == "26" and n.find_item_status(rows, 8)["item"] == "08-09"
     r16 = next(r for r in rows if r["item"] == "16" and not n.is_pending(r["status"]))
     assert 60 <= n.list_heard_secs(rows, r16) <= 70  # 15 done at 10:38:21, 16 at 10:39:25
@@ -224,6 +227,18 @@ for tag, names, offered in (("v" + n.VERSION, full, False), ("v0.9", full, False
     assert bool(n.Updater.info) == offered, (tag, names, n.Updater.info)
 assert toasts.count(f"{n.APP_NAME} 99.1 is available") == 1, toasts  # told once, not every hour
 assert n.Updater.info["notes"].startswith("- Faster lists")
+urllib.request.urlopen = real_urlopen
+
+# NCLAT and NCLT Bengaluru both publish "18.12.2026.pdf" (18 Dec): each must get its own cached parse.
+import tempfile  # noqa: E402
+saved_dir, saved_pdf = n.CL_DIR, n.pdf_text
+n.CL_DIR, n.pdf_text = tempfile.mkdtemp(), lambda raw, layout=False: raw.decode()
+urllib.request.urlopen = lambda req, timeout=0: io.BytesIO(req.full_url.encode())
+a = n.CauseLists._parsed("https://nclat.nic.in/x/18.12.2026.pdf", "2026-12-18", lambda t: {"from": t})
+b = n.CauseLists._parsed("https://nclt.gov.in/y/18.12.2026.pdf", "2026-12-18", lambda t: [t])
+assert a == {"from": "https://nclat.nic.in/x/18.12.2026.pdf"} and b == ["https://nclt.gov.in/y/18.12.2026.pdf"], (a, b)
+assert n.CauseLists._parsed("https://nclat.nic.in/x/18.12.2026.pdf", "2026-12-18", None) == a  # read back from cache
+n.CL_DIR, n.pdf_text = saved_dir, saved_pdf
 urllib.request.urlopen = real_urlopen
 
 print("NCLT tracking tests: all passed")
