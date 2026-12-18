@@ -2,6 +2,10 @@
 
 The app shows the newest section's notes when it offers an update. Keep each entry short and in plain words.
 
+## v1.18
+- NCLT: a court on today's cause list that its bench's live board isn't showing now says "Not on live board · Can't track" with the number of matters listed, and tells you to check in court or on nclt.gov.in (many NCLT boards show nothing). Reminders on such courts carry the same warning.
+- All NCLT benches are checked when the app opens and every 5 minutes, and the day's results are kept on disk, so any bench shows its courts at once, even after a restart.
+
 ## v1.17
 - No more empty "can't reach this page" windows: the app closes its own window when it stops, clears any left over when it starts, and reopens its window after an update.
 

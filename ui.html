@@ -62,6 +62,8 @@
   .status.live{background:var(--live-soft);color:var(--live)}
   .status.live::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--live)}
   .status.off{background:#eef0f3;color:var(--muted)}
+  .status.untracked{background:var(--warn-soft);color:var(--warn)}
+  .court .ctx.warn{color:var(--warn)}
   .court .num{font-family:var(--serif);font-size:46px;line-height:1;margin-top:14px;font-weight:600;letter-spacing:-1px}
   .court .num.off{color:#c4c8cf}
   .court .numlab{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:4px}
@@ -462,13 +464,15 @@ function renderBoard(){
       const num = live ? (vl ? vl.label : c.current_label) : (last != null ? (t.pos_label || fmt(last)) : "—");  // "08s", not "8": supplementary items keep their s
       const odd = live && t.odd ? (t.odd.kind === "jump" ? "Out of turn" : "Recalled earlier matter") : "";
       const lc = t.list_counts;
-      const ctx = (t.pos != null || lc) ? `<span class="ctx">${live ? "Court is up to" : "Court got up to"} <b>item ${esc(t.pos_label || fmt(t.pos))}</b>${c.mode === "list" ? ` · matter ${t.pos} on today's cause list` : ""}${lc ? ` · ${lc.pending} of ${lc.total} still to be taken` : ""}${c.pace ? `<br>~${c.pace} min per matter` : ""}${t.list_at ? `${c.pace ? " · " : "<br>"}list ${clock(t.list_at)}` : ""}</span>` : "";
+      const ut = c.untracked;  // NCLT: listed today, but its live board shows nothing
+      const ctx = ut ? `<span class="ctx warn">${c.listed === true ? "Listed on today's cause list" : `${c.listed} matter${c.listed === 1 ? "" : "s"} on today's cause list`}, but this bench's live board isn't showing this court, so NCLTT can't follow it. Check in court or on nclt.gov.in.</span>` :
+        (t.pos != null || lc) ? `<span class="ctx">${live ? "Court is up to" : "Court got up to"} <b>item ${esc(t.pos_label || fmt(t.pos))}</b>${c.mode === "list" ? ` · matter ${t.pos} on today's cause list` : ""}${lc ? ` · ${lc.pending} of ${lc.total} still to be taken` : ""}${c.pace ? `<br>~${c.pace} min per matter` : ""}${t.list_at ? `${c.pace ? " · " : "<br>"}list ${clock(t.list_at)}` : ""}</span>` : "";
       return `<button class="court ${selected===c.cid?"sel":""}" data-cid="${c.cid}">
         ${watched.has(c.cid) ? '<span class="watching">🔔 Watching</span>' : ""}
         <span class="name">${esc(c.name)}</span>
-        <span class="status ${live?"live":"off"}">${live ? (vl ? "In session · court list" : "In session") : "Not in session"}</span>
+        <span class="status ${live?"live":(ut?"untracked":"off")}">${live ? (vl ? "In session · court list" : "In session") : (ut ? "Not on live board" : "Not in session")}</span>
         <span class="num ${live?"":"off"}">${esc(num)}</span>
-        <span class="numlab">${live ? (vl ? (vl.now ? "On its court list now" : `Last finished, ${clock(vl.at)}`) : "On the board now") : (last!=null ? "Last item called" : "No item yet")}</span>
+        <span class="numlab">${live ? (vl ? (vl.now ? "On its court list now" : `Last finished, ${clock(vl.at)}`) : "On the board now") : (last!=null ? "Last item called" : (ut ? "Can't track" : "No item yet"))}</span>
         ${odd ? `<span class="tag">${odd}</span>` : ""}
         ${live && c.title ? `<span class="case" title="${esc(c.title)}">${esc(c.title)}</span>` : ""}
         ${ctx}
@@ -482,7 +486,9 @@ function renderSelect(){
   if (sel._sig !== opts){ sel.innerHTML = '<option value="">Choose a court…</option>' + opts; sel._sig = opts; sel.value = keep; }
   const c = S.courts.find(c=>c.cid===sel.value);
   setHTML($("#courtNow"), c ? (c.in_session ? `Right now: <b>item ${esc(c.current_label)}</b>` + (c.case ? ` · ${esc(c.case)}` : "") :
-      (reachedFor(c.cid)!=null ? `Not in session · last item today was <b>${fmt(reachedFor(c.cid))}</b>` : "Not in session right now — that's fine, I'll keep watching.")) :
+      (reachedFor(c.cid)!=null ? `Not in session · last item today was <b>${fmt(reachedFor(c.cid))}</b>` :
+       c.untracked ? `<span style="color:var(--warn)">Listed today, but this bench's live board isn't showing this court, so a reminder may never go off. Check in court or on nclt.gov.in.</span>` :
+       "Not in session right now — that's fine, I'll keep watching.")) :
     "Or click a court card on the left.");
 }
 
@@ -545,6 +551,7 @@ function renderWatches(){
       <div class="bar"><i style="width:${w.active?pct:100}%"></i></div>
       <div class="w-foot"><span>${now}${st}</span><span>${w.active && togo!=null && !w.fired_alert ? `<b>${togo}</b> item${togo===1?"":"s"} until alert` : ""}</span></div>
       ${ctx}
+      ${w.active && c && c.untracked ? `<div class="w-sub" style="margin-top:6px;color:var(--warn)">⚠ This bench's live board isn't showing this court, so this alert may never go off. Check in court or on nclt.gov.in.</div>` : ""}
       ${w.followup ? followupNote(w) : ""}
       ${w.active ? `<div class="etas">
         ${etaBox(`Alert item ${fmt(w.alert_at)}`, w.eta_alert, w.fired_alert || (reached!=null && ap!=null && reached>=ap), "", w.pace ? "" : (w.pace_how||"waiting for court list"), w.late_alert)}

@@ -175,6 +175,41 @@ with W.lock:
     assert 60 <= n.list_heard_secs(rows, r16) <= 70  # 15 done at 10:38:21, 16 at 10:39:25
     W.track.pop("T27", None)
 
+# NCLT bench whose live board shows nothing (New Delhi, 18 Dec): a court on today's cause list must say it can't be
+# followed, not "not in session"; once the board has shown it today, plain "not in session" is right again.
+hours = n.COURT_START, n.COURT_END
+n.COURT_START, n.COURT_END = (0, 0), (23, 59)
+with W.lock:
+    for listed, seen, want in ((42, False, True), (True, False, True), (False, False, False), (42, True, False)):
+        W.track.pop("nclt99-3", None)
+        if seen:
+            W.tr("nclt99-3")["board_at"] = time.time() - 600
+        c = {"cid": "nclt99-3", "forum": "nclt", "in_session": False, "listed": listed, "mode": "board"}
+        W.finish_court("nclt99-3", c)
+        assert c["untracked"] is want, (listed, seen, c)
+    W.track.pop("nclt99-3", None)
+n.COURT_START, n.COURT_END = hours
+
+# The sweep reads every bench's board, sitting or not being looked at, and remembers which courts it showed today.
+real = n.http_get, n.parse_nclt_board, n.NCLT_BENCHES
+n.NCLT_BENCHES = {"98": ("Testbench", "test-bench"), "99": ("Otherbench", "other-bench")}
+n.http_get = lambda url, *a, **k: url
+n.parse_nclt_board = lambda page: {3: {"label": "12", "case": "", "title": ""}, 4: {"label": "", "case": "", "title": ""}} \
+    if "=98" in page else {}
+n.COURT_START, n.COURT_END = (0, 0), (23, 59)
+for k in ("nclt98-3", "nclt98-4", "nclt99-3"):
+    W.track.pop(k, None)
+W.sweep_once(W.day)
+assert W.tr("nclt98-3").get("board_at") and not W.tr("nclt98-4").get("board_at") and not W.tr("nclt99-3").get("board_at")
+n.http_get, n.parse_nclt_board, n.NCLT_BENCHES = real
+n.COURT_START, n.COURT_END = hours
+for k in ("nclt98-3", "nclt98-4", "nclt99-3"):
+    W.track.pop(k, None)
+saved_nclt = n.CauseLists.nclt
+n.CauseLists.nclt = {"1": {"day": W.day, "courts": [2, 5], "lists": {"2": [{"item": 1}, {"item": 2}]}}}
+assert n.nclt_listed("1", 2) == 2 and n.nclt_listed("1", 5) is True and n.nclt_listed("1", 7) is False
+n.CauseLists.nclt = saved_nclt
+
 # Update check: offer only a newer, complete release, and pop up about it once.
 import io, json, urllib.request  # noqa: E401,E402
 real_urlopen, n.UPDATE_API = urllib.request.urlopen, "http://fake/releases/latest"

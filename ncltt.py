@@ -31,7 +31,7 @@ try:
 except ImportError:  # not on Windows
     winsound = None
 
-VERSION = "1.17"
+VERSION = "1.18"
 FROZEN = getattr(sys, "frozen", False)
 STARTED = time.time()  # the window shows its loading screen only just after the app starts
 # A dev build (NCLTT-dev.exe, or run from source) gets its own name, data, port and notification identity,
@@ -61,6 +61,8 @@ PORT_FILE = os.path.join(DATA_DIR, "port.txt")
 LOG_FILE = os.path.join(DATA_DIR, "log.txt")
 TRACK_FILE = os.path.join(DATA_DIR, "timeline.json")
 NCLT_COURTS_FILE = os.path.join(DATA_DIR, "nclt_courts.json")
+NCLT_LISTS_FILE = os.path.join(DATA_DIR, "nclt_lists.json")  # today's NCLT cause-list results, so a restart has them at once
+NCLT_SWEEP_EVERY = 300  # every NCLT bench's board and lists, so any bench can say which courts it can follow
 IST = timezone(timedelta(hours=5, minutes=30))
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
 
@@ -415,6 +417,12 @@ def nclt_court(code, no, b=None, order=None, entries=None):
             "current_label": b["label"] if b else None, "case": b["case"] if b else None,
             "title": b["title"] if b else None, "category": None,
             "mode": "list" if order else "board", "order": order, "entries": entries}
+
+
+def nclt_listed(code, no):
+    """Matters on a court's cause list today (True if its PDF can't be read; False if not listed or not known yet)."""
+    got = CauseLists.nclt.get(code) or {}
+    return len((got.get("lists") or {}).get(str(no)) or []) or no in (got.get("courts") or [])
 
 
 def parse_nclt_board(page):
@@ -819,6 +827,7 @@ class CauseLists:
             cls.nclt[code] = {"day": day, "fetched": time.time(), "courts": sorted(seen),
                               "lists": {k: v for k, v in lists.items() if list_ok(v) and (day, code, k) not in cls.misread}}
             log(f"NCLT {name} cause lists: " + (", ".join(f"Court {k} ({len(v)})" for k, v in lists.items()) or "none"))
+            save_json(NCLT_LISTS_FILE, {k: v for k, v in dict(cls.nclt).items() if v.get("day") == day and v.get("lists") is not None})
             if cls.on_update:
                 cls.on_update()  # re-check now so the courts and their order show without waiting
         except Exception as e:
@@ -1203,6 +1212,7 @@ class Watcher:
         self.nclt_views = {}  # bench code a window is showing -> when it last asked (several windows can be open)
         CauseLists.on_update = lambda: self.wake.set()
         CauseLists.known = load_json(NCLT_COURTS_FILE, {})
+        CauseLists.nclt = {k: v for k, v in load_json(NCLT_LISTS_FILE, {}).items() if v.get("day") == today_ist()}
         for cid, c in (cache.get("courts") or {}).items():
             self.courts[cid] = {**c, "in_session": False, "current": None, "current_label": None,
                                 "case": None, "title": None, "category": None}
@@ -1270,6 +1280,7 @@ class Watcher:
         label, cur = c.get("current_label"), c.get("current")
         if c["in_session"] and not c.get("via_list"):
             t["board_at"] = time.time()
+        self.mark_untracked(c, t)  # now, not later: the courts go live before finish_court runs
         if not c["in_session"] or cur is None or label == t["board_label"]:
             return
         t["board_label"] = label
@@ -1467,6 +1478,16 @@ class Watcher:
         c["pace"], c["pace_how"] = (round(p, 1) if p else None), how
         c["max_item"] = self.list_top(cid)
         self.day_max[cid] = item_value(t["pos_label"]) if c.get("forum") else t["pos"]
+        self.mark_untracked(c, t)
+
+    @staticmethod
+    def mark_untracked(c, t):
+        """NCLT: listed today, court hours, yet never on the bench's live board today. Many NCLT boards show nothing
+        at all, so "not in session" would be a guess: say it can't be followed instead."""
+        if c.get("forum") == "nclt":
+            now = datetime.now(IST)
+            c["untracked"] = bool(c.get("listed") and not c.get("in_session") and not t.get("board_at")
+                                  and _at(now, COURT_START) <= now <= _at(now, COURT_END))
 
     def notify_moves(self, before, today, started):
         """Silent pop-up when the board item changes on a court whose reminder asks for it."""
@@ -1631,6 +1652,40 @@ class Watcher:
             return item
         return order.get(fmt_num(item))
 
+    def sweep_once(self, today):
+        """Every NCLT bench: today's cause lists (each PDF read once a day, kept on disk) and which courts its live
+        board shows now, remembered for the day, so a bench nobody is watching still knows which courts were seen."""
+        now = datetime.now(IST)
+        hours = _at(now, COURT_START) - timedelta(minutes=30) <= now <= _at(now, COURT_END) + timedelta(minutes=30)
+        for code in NCLT_BENCHES:
+            if self.stop.is_set():
+                return
+            CauseLists.refresh_nclt(code, today)  # no-op if read in the last 30 min
+            if not hours:
+                continue
+            try:
+                sitting = parse_nclt_board(http_get(NCLT_BOARD_URL.format(code=code)))
+            except Exception as e:
+                log(f"NCLT {NCLT_BENCHES[code][0]} board sweep failed: {e!r}")
+                continue
+            with self.lock:
+                if today != self.day:
+                    return
+                for no, b in sitting.items():
+                    if b.get("label"):
+                        self.tr(f"nclt{code}-{no}")["board_at"] = time.time()
+                        self.track_dirty = True
+        with self.lock:
+            self.save_track()
+
+    def nclt_sweep(self):
+        while not self.stop.is_set():
+            try:
+                self.sweep_once(today_ist())
+            except Exception:
+                log("NCLT sweep crashed:\n" + traceback.format_exc())
+            self.stop.wait(NCLT_SWEEP_EVERY)
+
     def nclt_wanted(self, today):
         want = {w["cid"].split("-")[0][4:] for w in self.watches
                 if w.get("active") and w.get("date") == today and w["cid"].startswith("nclt")}
@@ -1646,6 +1701,7 @@ class Watcher:
                 cid = f"nclt{code}-{no}"
                 if cid not in self.courts:
                     self.courts[cid] = c = nclt_court(code, no)
+                    c["listed"] = nclt_listed(code, no)  # from the sweep or the day's cache: shows at once
                     self.finish_court(cid, c)
         def read():
             got = self.fetch_nclt(today, [code])
@@ -1694,6 +1750,7 @@ class Watcher:
                 if order and v is not None and fmt_num(v) not in order:
                     order = entries = None  # board item isn't on the list (e.g. a supplementary matter): follow the board
                 courts[cid] = nclt_court(code, no, b, order, entries)
+                courts[cid]["listed"] = nclt_listed(code, no)
         return courts
 
     # --- matters that weren't reached: find the case number, then its next date
@@ -2519,6 +2576,7 @@ def main(open_ui=True):
     threading.Thread(target=register_uninstall, daemon=True).start()
     threading.Thread(target=W.loop, daemon=True).start()
     threading.Thread(target=Updater.loop, daemon=True).start()
+    threading.Thread(target=W.nclt_sweep, daemon=True).start()
     Tray.start()
     log(f"v{VERSION} started on http://127.0.0.1:{PORT} (data: {DATA_DIR})")
     close_windows()  # dead ones from a crash or power cut, before opening a fresh one
