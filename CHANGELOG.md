@@ -2,6 +2,9 @@
 
 The app shows the newest section's notes when it offers an update. Keep each entry short and in plain words.
 
+## v1.15
+- A loading screen when the app starts, while it gets the day's boards and cause lists ready.
+
 ## v1.14
 - Updates: the app checks for a new version every hour, shows what's new, and updates itself in one click.
 - NCLT cause lists are read for many more courts: Mumbai I–V, Chandigarh, Hyderabad, Bengaluru, Jaipur, Kolkata I and New Delhi III, plus complete lists for Allahabad and New Delhi II.

@@ -31,8 +31,9 @@ try:
 except ImportError:  # not on Windows
     winsound = None
 
-VERSION = "1.14"
+VERSION = "1.15"
 FROZEN = getattr(sys, "frozen", False)
+STARTED = time.time()  # the window shows its loading screen only just after the app starts
 # A dev build (NCLTT-dev.exe, or run from source) gets its own name, data, port and notification identity,
 # so it can run beside the real NCLTT without touching its reminders.
 DEV = not FROZEN or "-dev" in os.path.basename(sys.executable).lower()
@@ -1737,6 +1738,7 @@ class Watcher:
             return {
                 "app": APP_NAME,
                 "version": VERSION,
+                "started": STARTED,
                 "source": self.source,
                 "now": time.time(),
                 "today": self.day,
