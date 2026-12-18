@@ -2,6 +2,9 @@
 
 The app shows the newest section's notes when it offers an update. Keep each entry short and in plain words.
 
+## v1.20
+- NCLT: a court that's on today's cause list now always says so ("27 matters on today's cause list"), even after its live board has gone blank, instead of looking like nothing is listed.
+
 ## v1.19
 - Dark mode: a 🌙 Dark / ☀️ Light button in the header. It starts in your Windows setting and remembers your choice.
 - Everything fits on one screen: the court cards shrink a little when needed, so there's no scrollbar beside the board.

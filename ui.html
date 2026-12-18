@@ -500,7 +500,8 @@ function renderBoard(){
       const lc = t.list_counts;
       const ut = c.untracked;  // NCLT: listed today, but its live board shows nothing
       const ctx = ut ? `<span class="ctx warn">${c.listed === true ? "Listed on today's cause list" : `${c.listed} matter${c.listed === 1 ? "" : "s"} on today's cause list`}, but this bench's live board isn't showing this court, so NCLTT can't follow it. Check in court or on nclt.gov.in.</span>` :
-        (t.pos != null || lc) ? `<span class="ctx">${live ? "Court is up to" : "Court got up to"} <b>item ${esc(t.pos_label || fmt(t.pos))}</b>${c.mode === "list" ? ` · matter ${t.pos} on today's cause list` : ""}${lc ? ` · ${lc.pending} of ${lc.total} still to be taken` : ""}${c.pace ? `<br>~${c.pace} min per matter` : ""}${t.list_at ? `${c.pace ? " · " : "<br>"}list ${clock(t.list_at)}` : ""}</span>` : "";
+        (t.pos != null || lc) ? `<span class="ctx">${live ? "Court is up to" : "Court got up to"} <b>item ${esc(t.pos_label || fmt(t.pos))}</b>${c.mode === "list" ? ` · matter ${t.pos} on today's cause list` : ""}${lc ? ` · ${lc.pending} of ${lc.total} still to be taken` : ""}${c.pace ? `<br>~${c.pace} min per matter` : ""}${t.list_at ? `${c.pace ? " · " : "<br>"}list ${clock(t.list_at)}` : ""}</span>` :
+        c.listed ? `<span class="ctx">${c.listed === true ? "Listed on today's cause list" : `${c.listed} matter${c.listed === 1 ? "" : "s"} on today's cause list`}</span>` : "";  // seen on the board earlier, idle now: still say it has matters
       return `<button class="court ${selected===c.cid?"sel":""}" data-cid="${c.cid}">
         ${watched.has(c.cid) ? '<span class="watching">🔔 Watching</span>' : ""}
         <span class="name">${esc(c.name)}</span>

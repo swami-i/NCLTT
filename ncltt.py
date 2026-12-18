@@ -33,7 +33,7 @@ try:
 except ImportError:  # not on Windows
     winsound = None
 
-VERSION = "1.19"
+VERSION = "1.20"
 FROZEN = getattr(sys, "frozen", False)
 STARTED = time.time()  # the window shows its loading screen only just after the app starts
 # A dev build (NCLTT-dev.exe, or run from source) gets its own name, data, port and notification identity,
